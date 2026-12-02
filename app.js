@@ -1,4 +1,4 @@
-'use strict';const APP_VERSAO='20261201234258';
+'use strict';const APP_VERSAO='20261202215003';
 'use strict';
 // =====================================================================
 //  PORTAL AVANTE · versão 1 (fase RH) · HTML + JavaScript + Supabase
@@ -516,7 +516,7 @@ PAGES.admissao={async load(){return {L:await S.api.select('admissoes',{order:['c
  return `<h1>Nova admissão</h1><p class="sub">A obra abre a vaga; depois das aprovações, o RH reúne documentos e dados, encaminha o exame admissional, envia a ficha preliminar à contabilidade e, após a efetivação no eSocial, anexa o contrato e a ficha assinados.</p>
  <div class="grid kpis">${kc('Aguardando minha ação',minhas.length,'',minhas.length?'warn':'ok')}${kc('Em andamento',and.length,'')}${kc('Admitidos (30 dias)',L.filter(r=>r.etapa==='concluida'&&dd(r.criado_em,T0)<=45).length,'')}</div>
  <div class="tabs mt">${[['minhas','Aguardando minha ação ('+minhas.length+')'],['andamento','Em andamento'],['todas','Todas'],['fluxo','Fluxo de aprovação']].map(t=>`<button class="btn sm ${tab===t[0]?'primary':''}" data-act="admTab" data-t="${t[0]}">${t[1]}</button>`).join('')}<span style="flex:1"></span><button class="btn sm primary" data-act="vagaNova" ${dis('incluir','admissao')}>+ Abrir vaga</button></div>
- ${tab==='fluxo'?fluxoHTML():`<div class="card tablewrap"><table><thead><tr><th>Nº</th><th>Cargo</th><th>Obra</th><th>Candidato</th><th>Início previsto</th><th>Situação</th><th class="num">Dias</th></tr></thead><tbody>${lista.map(r=>`<tr class="click" data-act="admAbrir" data-id="${r.id}"><td><b>${sa(r)}</b>${r.vaga_de>1?`<div class="small muted">vaga ${r.vaga_n} de ${r.vaga_de}</div>`:''}</td><td>${esc(funcaoNome(r.funcao_id))}</td><td>${esc(obraNome(r.obra_id))}</td><td>${esc(r.candidato.nome||'A definir')}</td><td>${fD(r.inicio_previsto)}</td><td>${pill(ST_LABEL[r.etapa],ST_CLS[r.etapa])}${podeAgir(r)?' '+pill('Sua vez','bad'):''}</td><td class="num">${dd(r.criado_em,T0)}</td></tr>`).join('')||'<tr><td colspan="7" class="muted">Nada por aqui.</td></tr>'}</tbody></table></div>`}`}};
+ ${tab==='fluxo'?fluxoHTML():admLoteBar(lista)+`<div class="card tablewrap"><table><thead><tr>${admSelCol(lista)?`<th style="width:34px"><input type="checkbox" data-act="admSelAll" title="Marcar todas" style="width:auto" ${lista.filter(admSelOk).every(r=>(S._admSel||new Set()).has(r.id))?'checked':''}></th>`:''}<th>Nº</th><th>Cargo</th><th>Obra</th><th>Candidato</th><th>Início previsto</th><th>Situação</th><th class="num">Dias</th></tr></thead><tbody>${lista.map(r=>`<tr class="click" data-act="admAbrir" data-id="${r.id}">${admSelCol(lista)?`<td>${admSelOk(r)?`<input type="checkbox" data-act="admSel" data-id="${r.id}" style="width:auto" ${(S._admSel||new Set()).has(r.id)?'checked':''}>`:''}</td>`:''}<td><b>${sa(r)}</b>${r.vaga_de>1?`<div class="small muted">vaga ${r.vaga_n} de ${r.vaga_de}</div>`:''}</td><td>${esc(funcaoNome(r.funcao_id))}</td><td>${esc(obraNome(r.obra_id))}</td><td>${esc(r.candidato.nome||'A definir')}</td><td>${fD(r.inicio_previsto)}</td><td>${pill(ST_LABEL[r.etapa],ST_CLS[r.etapa])}${podeAgir(r)?' '+pill('Sua vez','bad'):''}</td><td class="num">${dd(r.criado_em,T0)}</td></tr>`).join('')||`<tr><td colspan="${admSelCol(lista)?8:7}" class="muted">Nada por aqui.</td></tr>`}</tbody></table></div>`}`}};
 function fluxoHTML(){const F=fx();const ed=perm('usuarios','editar');const pf=['engenharia','diretoria','rh','encarregado','sesmt'];
  return `<div class="card"><h3>Fluxo de aprovação de contratações</h3><div class="tablewrap"><table><thead><tr><th>Etapa</th><th>Quem age</th><th>Quando</th><th>Ativa</th></tr></thead><tbody>
  <tr><td><b>Abertura da vaga</b></td><td>Quem tem "Incluir" em Nova admissão</td><td>Sempre</td><td>${pill('Sim','ok')}</td></tr>
@@ -658,6 +658,29 @@ Object.assign(ACT,{admOcup:()=>{const {r}=D();const c=r.candidato||{};const rh=p
   <div class="modal-actions">${c.nome?'<button class="btn" data-act="admOcupOk" data-limpar="1">Deixar a definir</button>':''}<button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="admOcupOk">Salvar</button></div>`)},
  admOcupOk:async t=>{const {r}=D();const c=Object.assign({},r.candidato||{});const ant=c.nome||'';if(t.dataset.limpar){c.nome='';c.telefone='';c.cpf=''}else{c.nome=$('#ocN').value.trim();c.telefone=$('#ocT').value.trim();if($('#ocC'))c.cpf=$('#ocC').value.trim()}
   await admPatch({candidato:c});const ob=($('#ocO')||{value:''}).value.trim();await hist(r,perm('admissao','aprovar')?'Definiu o ocupante da vaga':'Indicou candidato',(c.nome||'a definir')+(ant&&ant!==c.nome?' (antes: '+ant+')':'')+(ob?' · '+ob:''));closeModal();toast('Salvo.');reload()}});
+
+// ---------- aprovação de várias vagas de uma vez (gestor / diretoria)
+const admSelOk=r=>['gestor','diretoria'].includes(r.etapa)&&podeAgir(r);
+const admSelCol=L=>L.some(admSelOk);
+function admSelIds(){const L=(D().L||[]).filter(admSelOk);const S0=S._admSel||new Set();return L.filter(r=>S0.has(r.id))}
+function admLoteBar(L){if(!admSelCol(L))return '';const n=admSelIds().length;return `<div class="toolbar adm-lote"><span class="small muted">Marque as vagas e aprove todas de uma vez.</span><span class="sp"></span><button class="btn primary" data-act="admAprLote" id="admAprBtn" ${n?'':'disabled'}>Aprovar selecionadas (${n})</button></div>`}
+function admSelUpd(){const n=admSelIds().length;const b=$('#admAprBtn');if(b){b.textContent=`Aprovar selecionadas (${n})`;b.disabled=!n}}
+Object.assign(ACT,{
+ admSel:t=>{S._admSel=S._admSel||new Set();t.checked?S._admSel.add(t.dataset.id):S._admSel.delete(t.dataset.id);admSelUpd()},
+ admSelAll:t=>{S._admSel=S._admSel||new Set();document.querySelectorAll('[data-act=admSel]').forEach(c=>{c.checked=t.checked;t.checked?S._admSel.add(c.dataset.id):S._admSel.delete(c.dataset.id)});admSelUpd()},
+ admAprLote:()=>{const L=admSelIds();if(!L.length)return;const sal=perm('salarios','ver');const G={};L.forEach(r=>{const k=r.obra_id+'|'+r.funcao_id+'|'+r.etapa;(G[k]=G[k]||[]).push(r)});
+  const tot=L.reduce((s,r)=>s+(+r.salario||0),0);
+  openModal(`<h2>Confirmar aprovação de ${L.length} vaga(s)</h2><p class="small muted">Confira o resumo das vagas que serão aprovadas. Cada uma segue para a próxima etapa do fluxo.</p>
+  <div class="tablewrap"><table><thead><tr><th>Obra</th><th>Cargo</th><th class="num">Vagas</th>${sal?'<th class="num">Salário</th>':''}<th>Etapa atual → próxima</th><th>Processos</th></tr></thead><tbody>
+  ${Object.values(G).map(g=>{const r=g[0];return `<tr><td>${esc(obraNome(r.obra_id))}</td><td><b>${esc(funcaoNome(r.funcao_id))}</b></td><td class="num"><b>${g.length}</b></td>${sal?`<td class="num">${BRL2(r.salario)}</td>`:''}<td class="small">${esc(ST_LABEL[r.etapa])} → ${esc(ST_LABEL[proxEtapa(r,r.etapa)]||'')}</td><td class="small">${g.map(x=>sa(x)+((x.candidato||{}).nome?' · '+esc(x.candidato.nome):'')).join('<br>')}</td></tr>`}).join('')}
+  </tbody><tfoot><tr><td colspan="2"><b>Total</b></td><td class="num"><b>${L.length}</b></td>${sal?`<td class="num"><b>${BRL2(tot)}</b><div class="small muted">folha mensal</div></td>`:''}<td colspan="2"></td></tr></tfoot></table></div>
+  <label>Comentário (opcional)</label><input id="alCom" placeholder="Ex.: aprovado conforme orçamento da obra"><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Voltar</button><button class="btn primary" data-act="admAprLoteOk">Confirmar aprovação</button></div>`,true)},
+ admAprLoteOk:async t=>{const L=admSelIds();if(!L.length)return;t.disabled=true;t.textContent='Aprovando…';const com=$('#alCom').value.trim();const prox={};let ok=0;
+  try{S._semAviso=true;for(const r of L){const q=r.etapa==='gestor'?'gestor':'diretoria';const nx=proxEtapa(r,r.etapa);await mudaEtapa(r,nx,'Aprovou ('+q+') · aprovação em lote',com);(prox[nx]=prox[nx]||[]).push(r);ok++}}
+  catch(e){$('#err').textContent='Erro após aprovar '+ok+' vaga(s): '+(e.message||e);t.disabled=false;t.textContent='Confirmar aprovação';return}finally{S._semAviso=false}
+  for(const [et,rs] of Object.entries(prox)){const q=quemAge[et];if(q)await notificar({perfil:q(),titulo:`${rs.length} vaga(s) aprovada(s) aguardando: ${ST_LABEL[et]}`,texto:[...new Set(rs.map(r=>funcaoNome(r.funcao_id)))].map(f=>f+' ('+rs.filter(r=>funcaoNome(r.funcao_id)===f).length+')').join(', '),link:'admissao?tab=minhas'}).catch(()=>{})}
+  await evento('Aprovou vagas em lote',ok+' vaga(s)');S._admSel=new Set();closeModal();toast(ok+' vaga(s) aprovada(s).');reload()}});
 // ================================================================ FOLHA DE PONTO
 const OC=[['TRABALHADO','Trabalhado'],['FALTA','Falta'],['ABONADO','Abonado'],['ATESTADO','Atestado médico'],['FERIAS','Férias'],['LUTO','Afastamento por luto'],['FOLGA','Folga / compensação'],['AFASTADO','Afastado (INSS)'],['FERIADO','Feriado']];
 const ocNome=c=>(OC.find(o=>o[0]===c)||[c,c])[1];
