@@ -1,4 +1,4 @@
-'use strict';const APP_VERSAO='20261202215003';
+'use strict';const APP_VERSAO='20261203164854';
 'use strict';
 // =====================================================================
 //  PORTAL AVANTE · versão 1 (fase RH) · HTML + JavaScript + Supabase
@@ -1605,7 +1605,7 @@ function crudModal(id,row){const cfg=CRUD[id];const novo=!row;row=row||(cfg.def?
  if(cfg.prev)cfg.prev()}
 FIELD.push(ev=>{const t=ev.target;if(!t.id||!t.id.startsWith('cf_'))return false;const b=document.querySelector('[data-act="cfSalvar"]');const cfg=b&&CRUD[b.dataset.cfg];if(cfg&&cfg.prev&&(ev.type==='change'||ev.type==='input'))cfg.prev(t.id.slice(3));return true});
 Object.assign(ACT,{cfNovo:t=>crudModal(t.dataset.cfg),cfEditar:t=>{const cfg=CRUD[t.dataset.cfg];crudModal(t.dataset.cfg,(D().L||[]).find(x=>String(x[cfg.pk||'id'])===t.dataset.id))},
- cfSalvar:async t=>{const cfg=CRUD[t.dataset.cfg];const id=t.dataset.id;const row=lerCamposLog(cfg);
+ cfSalvar:async t=>{const cfg=CRUD[t.dataset.cfg];const id=t.dataset.id;const row=lerCamposLog(cfg);if(cfg.id==='abast'&&row.data)S._abData=row.data!==dk(T0)?row.data:null;
   for(const c of cfg.campos)if(c.req&&(row[c.c]==null||row[c.c]==='')&&(!c.so||c.so(row))){$('#err').textContent='Preencha: '+c.l+'.';return}
   if(cfg.valida){const e=cfg.valida(row,id);if(e){$('#err').textContent=e;return}}
   const fl=$('#cfArq')&&$('#cfArq').files[0];if(fl&&(fl.size>10*1024*1024||!/\.(pdf|jpe?g|png)$/i.test(fl.name))){$('#err').textContent='Anexo: PDF, JPG ou PNG de até 10 MB.';return}
@@ -1660,6 +1660,8 @@ crud({id:'condutores',tabela:'motoristas',pk:'funcionario_id',upsert:true,titulo
  cols:[['Condutor',m=>`<b>${esc(fNome(m.funcionario_id))}</b>`],['CNH',m=>esc([m.cnh_numero,m.cnh_categoria].filter(Boolean).join(' · ')||'—')+(m.ear?' '+pill('EAR',''):'')],['Validade',m=>vencPill(m.cnh_validade)],['Direção defensiva',m=>fD(m.curso_direcao_defensiva)],['Situação',m=>m.autorizado&&!(m.cnh_validade&&pdk(m.cnh_validade)<T0)?pill('Autorizado','ok'):pill('Bloqueado','bad')]]});
 
 // ---------------------------------------------------------------- ABASTECIMENTOS
+const abVizinhos=(vid,data,excl)=>{const L=(PAGES.abast&&Array.isArray(D().L)?D().L:[]).filter(a=>a.veiculo_id===vid&&a.id!==excl&&a.km!=null&&a.data);const d=x=>String(x.data).slice(0,10);
+ return {ant:L.filter(a=>d(a)<data).sort((a,b)=>d(b).localeCompare(d(a))||b.km-a.km)[0]||null,pos:L.filter(a=>d(a)>data).sort((a,b)=>d(a).localeCompare(d(b))||a.km-b.km)[0]||null,dia:L.filter(a=>d(a)===data)}};
 const ultLeitura=(vid,data,excl)=>{const L=(PAGES.abast&&D().L||[]).filter(a=>a.veiculo_id===vid&&a.id!==excl&&a.km!=null&&String(a.data)<=data).sort((a,b)=>String(b.data).localeCompare(String(a.data))||b.km-a.km);return L[0]||null};
 crud({id:'abast',tabela:'abastecimentos',periodo:'data',titulo:'Abastecimentos',novo:'+ Lançar abastecimento',sub:'Cada abastecimento com km, litros e valor. Com o tanque cheio, o portal calcula o consumo real (km/l) e aponta desvios.',anexo:'cupom ou nota',
  campos:[{c:'veiculo_id',l:'Veículo',t:'veic',req:1,w:2},{c:'data',l:'Data',t:'date',req:1},
@@ -1667,7 +1669,7 @@ crud({id:'abast',tabela:'abastecimentos',periodo:'data',titulo:'Abastecimentos',
   {c:'combustivel',l:'Combustível',t:'sel',op:COMBUST},{c:'tanque_cheio',l:'Completou o tanque',t:'bool'},{c:'posto_id',l:'Posto',t:'sel',op:()=>(LG.postos||[]).filter(p=>p.ativo!==false).map(p=>[p.id,p.nome+(p.credenciado?' · credenciado':' · avulso')]).concat(perm('logistica','incluir')?[['__novo','+ Cadastrar novo posto…']]:[])},{c:'forma_pagamento',l:'Pagamento',t:'sel',op:FORMAS_PAG},{c:'_conta',l:'Pago pela conta (PIX/dinheiro)',t:'sel',op:()=>(LG.contas||[]).map(c=>[c.id,c.nome])},
   {c:'funcionario_id',l:'Condutor (funcionário)',t:'func'},{c:'condutor_nome',l:'ou condutor terceiro'},{c:'obra_id',l:'Obra',t:'obra'},
   {c:'posto',l:'ou posto não cadastrado'},{c:'cidade',l:'Cidade'},{c:'nota',l:'Nº do cupom / nota'},{c:'observacao',l:'Observação',t:'area',w:3}],colsForm:3,
- def:()=>({data:dk(T0),tanque_cheio:true}),
+ def:()=>({data:S._abData||dk(T0),tanque_cheio:true}),
  load:async()=>{const[p,c,f]=await Promise.all([S.api.select('postos',{order:['nome']}).catch(()=>null),S.api.rpc('contas_pagamento').catch(()=>[]),S.api.select('abast_fechamentos',{cols:'id,numero'}).catch(()=>[])]);LG.postos=p;LG.contas=c||[];LG.fech=f||[]},
  depois:async(r,rid)=>{if(LG.postos===null)return;const x=await S.api.rpc('abast_financeiro',{p_id:rid,p_conta:S._abConta||null});return x==='lancado'?'Salvo e lançado como pago no financeiro.':x==='atualizado'?'Salvo. Pagamento atualizado no financeiro.':AB_PRAZO(r.forma_pagamento)?'Salvo. Entra no próximo fechamento do posto.':'Salvo.'},
  antes:r=>{S._abConta=r._conta||null;delete r._conta;if(LG.postos===null){delete r.posto_id}else if(r.posto_id&&!r.posto){const p=LG.postos.find(x=>x.id===r.posto_id);if(p)r.posto=p.nome}const v=vObj(r.veiculo_id);if(!r.combustivel)r.combustivel=v.combustivel||null;if(!r.obra_id)r.obra_id=v.obra_id||null;if(!r.funcionario_id&&!r.condutor_nome)r.funcionario_id=v.condutor_id||null},
@@ -1676,8 +1678,10 @@ crud({id:'abast',tabela:'abastecimentos',periodo:'data',titulo:'Abastecimentos',
   const vid=$('#cf_veiculo_id').value;const v=vObj(vid);if(c==='veiculo_id'&&v.id){if(!$('#cf_combustivel').value)$('#cf_combustivel').value=v.combustivel||'';if(!$('#cf_obra_id').value&&v.obra_id)$('#cf_obra_id').value=v.obra_id;if(!$('#cf_funcionario_id').value&&v.condutor_id)$('#cf_funcionario_id').value=v.condutor_id}
   const km=numBR($('#cf_km').value),l=numBR($('#cf_litros').value),vt=numBR($('#cf_valor_total').value),data=$('#cf_data').value;const id=(document.querySelector('[data-act="cfSalvar"]')||{dataset:{}}).dataset.id;const out=[];const u=unid(v);
   if(l&&vt)out.push(`Preço por litro: <b>${BRL2(vt/l)}</b>`);
-  const ult=vid&&data?ultLeitura(vid,data,id):null;
-  if(ult&&km!=null){const dist=km-ult.km;if(dist<0)out.push(`<span style="color:var(--bad)">${u.t} menor que o último registro (${fN1(+ult.km)} em ${fD(ult.data)}). Confira o hodômetro.</span>`);else{out.push(`Desde o último abastecimento (${fD(ult.data)}): <b>${fN1(dist)} ${u.d}</b>`);
+  const nb=vid&&data?abVizinhos(vid,data,id):{};const ult=nb.ant;const pos=nb.pos;
+  if(pos&&km!=null)out.push(`<span class="muted">Lançamento retroativo: fica entre ${ult?fD(ult.data)+' ('+fN1(+ult.km)+')':'o início'} e ${fD(pos.data)} (${fN1(+pos.km)}).</span>`);
+  if(pos&&km!=null&&km>+pos.km)out.push(`<span style="color:var(--bad)">${u.t} maior que o registro seguinte (${fN1(+pos.km)} em ${fD(pos.data)}). Confira a data ou o ${u.t==='horas'?'horímetro':'hodômetro'}.</span>`);
+  if(ult&&km!=null){const dist=km-ult.km;if(dist<0)out.push(`<span style="color:var(--bad)">${u.t} menor que o registro anterior pela data (${fN1(+ult.km)} em ${fD(ult.data)}). Confira a data ou o ${u.t==='horas'?'horímetro':'hodômetro'}.</span>`);else{out.push(`Desde o último abastecimento (${fD(ult.data)}): <b>${fN1(dist)} ${u.d}</b>`);
    if($('#cf_tanque_cheio').checked&&l&&dist>0){const s=consumoSeg((D().L||[]).filter(a=>a.veiculo_id===vid&&a.id!==id).concat([{id:'_n',veiculo_id:vid,data,km,litros:l,tanque_cheio:true}])).find(x=>x.id==='_n');if(s){const c=kml(s,v);out.push(`Consumo: <b>${fN1(c,2)} ${u.c}</b>${v.consumo_referencia?` (referência ${fN1(+v.consumo_referencia,1)})`:''}`);if(v.consumo_referencia&&c&&(u.c==='km/l'?c<v.consumo_referencia*0.8:c>v.consumo_referencia*1.2))out.push('<span style="color:var(--warn)">Consumo mais de 20% pior que a referência: vale conferir o lançamento.</span>')}}}}
   if(l&&v.tanque_litros&&l>v.tanque_litros*1.05)out.push(`<span style="color:var(--bad)">Litros acima da capacidade do tanque (${fN1(+v.tanque_litros)} l).</span>`);
   $('#cfPrev').innerHTML=out.join('<br>')},
@@ -1753,7 +1757,7 @@ function alertasFrota(d){const A=[];const em=(x,n)=>x&&diasEntre(dk(T0),String(x
   if(v.propriedade==='Alugado'&&em(v.fim_locacao,30))A.push(['warn',`${v.placa}: contrato de locação termina em ${fD(v.fim_locacao)} (renovar ou devolver)`,v.id]);
   const L=leituras(v,d);const kmAt=L.length?Math.max(...L.map(x=>x.km)):null;const ult=(d.mn||[]).filter(m=>m.veiculo_id===v.id&&(m.proxima_km||m.proxima_data)).sort((a,b)=>String(b.data).localeCompare(String(a.data)))[0];
   if(ult){if(ult.proxima_data&&em(ult.proxima_data,15))A.push(['warn',`${v.placa}: revisão prevista para ${fD(ult.proxima_data)}`,v.id]);if(ult.proxima_km&&kmAt!=null&&ult.proxima_km-kmAt<=1000)A.push([kmAt>=ult.proxima_km?'bad':'warn',`${v.placa}: revisão aos ${fN1(+ult.proxima_km)} ${unid(v).d} (atual ${fN1(kmAt)})`,v.id])}
-  for(let i=1;i<L.length;i++)if(L[i].km<L[i-1].km&&L[i].data>L[i-1].data){A.push(['bad',`${v.placa}: hodômetro voltou de ${fN1(L[i-1].km)} para ${fN1(L[i].km)} em ${fD(L[i].data)}`,v.id]);break}
+  {let mx=null;for(const x of L){if(mx&&x.data>mx.data&&x.km<mx.km){A.push(['bad',`${v.placa}: ${unid(v).t==='horas'?'horímetro':'hodômetro'} de ${fD(x.data)} (${fN1(x.km)}) é menor que o de ${fD(mx.data)} (${fN1(mx.km)}): confira a data ou o valor de um dos dois lançamentos`,v.id]);break}if(!mx||x.km>=mx.km)mx=x}}
   const ab=(d.ab||[]).filter(a=>a.veiculo_id===v.id);const ua=ab.map(a=>String(a.data)).sort().pop();if(v.situacao==='Ativo'&&ab.length&&ua&&diasEntre(ua,dk(T0))>30)A.push(['',`${v.placa}: sem abastecimento há ${diasEntre(ua,dk(T0))} dias (veículo parado?)`,v.id]);
   if(v.propriedade==='Alugado'&&v.franquia_km_mes){const P=perLog(dk(T0).slice(0,7));const km=kmPer(v,d,P);if(km>v.franquia_km_mes)A.push(['warn',`${v.placa}: ${fN1(km)} km no mês, acima da franquia de ${fN1(+v.franquia_km_mes)} km`,v.id])}});
  (d.ms||[]).filter(m=>m.autorizado&&m.cnh_validade&&em(m.cnh_validade,30)).forEach(m=>A.push([pdk(m.cnh_validade)<T0?'bad':'warn',`CNH de ${fNome(m.funcionario_id)} ${pdk(m.cnh_validade)<T0?'vencida':'vence'} em ${fD(m.cnh_validade)}`,null,'condutores']));
