@@ -611,3 +611,6 @@ table.imp-nf input[data-ret]:disabled{background:#f3f5f8;color:#9aa3ad}
 .vg-ci{display:grid;grid-template-columns:56px 1fr 160px;gap:8px;align-items:center;margin-top:6px}
 @media(max-width:600px){.vg-ci{grid-template-columns:1fr}}
 tr.vg-cur td{background:var(--accent-soft)}
+/* confirmação antes de salvar (79) */
+.cf-bg{z-index:80}.cf-box{max-width:520px}
+.cf-res{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 6px}.cf-res td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:top}.cf-res td:first-child{color:var(--muted);width:42%}

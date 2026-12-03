@@ -1,4 +1,4 @@
-'use strict';const APP_VERSAO='20261203164854';
+'use strict';const APP_VERSAO='20261203170904';
 'use strict';
 // =====================================================================
 //  PORTAL AVANTE · versão 1 (fase RH) · HTML + JavaScript + Supabase
@@ -240,7 +240,7 @@ async function contarNotif(){try{const n=await S.api.select('notificacoes',{orde
 
 // ---------------------------------------------------------------- eventos
 const ACT={};
-document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-act]');if(!t||t.disabled)return;const f=ACT[t.dataset.act];if(!f)return;if(t.tagName!=='INPUT'&&t.tagName!=='A'&&t.tagName!=='LABEL')ev.preventDefault();
+document.addEventListener('click',async ev=>{const t=ev.target.closest('[data-act]');if(!t||t.disabled)return;const f=ACT[t.dataset.act];if(!f)return;if(typeof cfPrecisa==='function'&&cfPrecisa(t)){ev.preventDefault();cfPedir(t);return}if(t.tagName!=='INPUT'&&t.tagName!=='A'&&t.tagName!=='LABEL')ev.preventDefault();
  const busy=t.tagName==='BUTTON'&&t.classList.contains('primary');if(busy){t.disabled=true}try{await f(t,ev)}catch(e){console.error(e);toast(e.message||String(e),true);const er=$('#modal #err')||$('#aprErr');if(er)er.textContent=e.message}finally{if(busy&&document.body.contains(t))t.disabled=false}});
 const FIELD=[];
 async function onField(ev){for(const h of FIELD){try{if(await h(ev))return}catch(e){console.error(e);toast(e.message,true);return}}}
@@ -7372,4 +7372,46 @@ ACT.rqExcluirM=async t=>{const id=t.dataset.id;const d=D();const L=d.lista||d.c|
 ACT.rqExcluirMOk=async t=>{const m=$('#rxM').value.trim();if(m.length<3){$('#err').textContent='Informe o motivo.';return}t.disabled=true;
  try{const r=await S.api.rpc('req_excluir',{p_id:t.dataset.id,p_motivo:m});await evento('Excluiu solicitação',(r&&r.rotulo||'')+' · '+m);closeModal();toast((r&&r.rotulo||'Solicitação')+' excluída.');if(S.route==='supsol')reload();else go('supsol')}
  catch(e){t.disabled=false;$('#err').textContent=/req_excluir|function/i.test(e.message)&&!/recebimento|motivo|sem_permissao/.test(e.message)?'Rode o ajuste 51 no Supabase.':String(e.message).replace(/^[a-z_]+: /,'')}};
+// ================================================================ CONFIRMAÇÃO ANTES DE SALVAR + AVISO DE ALTERAÇÕES NÃO SALVAS
+// Vale para todo formulário aberto em janela (modal) ou painel lateral (#modal).
+const CF={sujo:false};
+const CF_NAO=/pr[oó]xim|avan[cç]|continuar|voltar|buscar|filtrar|imprimir|visualizar|baixar|copiar|^(fechar|ok|abrir)$/i;
+function cfCampos(box){const out=[];box.querySelectorAll('input,select,textarea').forEach(el=>{if(el.closest('.modal-actions')||el.disabled||el.readOnly)return;const tp=(el.type||'').toLowerCase();if(['hidden','button','submit','search'].includes(tp))return;if(el.offsetParent===null&&tp!=='radio'&&tp!=='checkbox')return;
+  let lb='';const pl=el.closest('label');if(pl&&tp!=='radio')lb=pl.textContent;else{let p=el.previousElementSibling;while(p&&p.tagName!=='LABEL'&&!p.matches('input,select,textarea'))p=p.previousElementSibling;if(p&&p.tagName==='LABEL')lb=p.textContent;else{const w=el.parentElement;const l2=w&&w.querySelector(':scope > label');if(l2)lb=l2.textContent}}
+  lb=(lb||el.placeholder||el.title||'').replace(/\*/g,'').replace(/\s+/g,' ').trim();let v='';
+  if(tp==='checkbox'){if(!el.checked)return;v='Sim'}else if(tp==='radio'){if(!el.checked)return;const s=el.parentElement;v=(s?s.textContent:el.value).replace(/\s+/g,' ').trim();lb=lb===v?(el.name||'Opção'):lb;if(pl&&pl.textContent.trim()===v){const g=el.closest('div');const gl=g&&g.previousElementSibling;lb=gl&&gl.tagName==='LABEL'?gl.textContent.replace(/\*/g,'').trim():'Opção'}}
+  else if(tp==='file'){if(!el.files||!el.files.length)return;v=[...el.files].map(f=>f.name).join(', ')}
+  else if(el.tagName==='SELECT'){if(!el.value)return;v=(el.options[el.selectedIndex]||{}).text||el.value}
+  else{v=String(el.value||'').trim();if(!v)return;if(tp==='date'&&/^\d{4}-\d{2}-\d{2}$/.test(v))v=fD(v);if(tp==='datetime-local')v=v.replace('T',' ')}
+  if(tp==='checkbox'&&!lb)return;out.push([lb||'—',v])});return out}
+function cfPrecisa(t){const m=t.closest('#modal');if(!m||!t.classList.contains('primary')||t.tagName!=='BUTTON'||t.dataset.noconf!==undefined||t._cfOk)return false;
+ const a=t.dataset.act||'';if(a==='close'||/(Print|Imprimir|Word|Csv|Pdf|Guia|Ver|Buscar|Prev)$/.test(a))return false;
+ const lbl=t.textContent.trim();if(CF_NAO.test(lbl)||/confirm/i.test(lbl))return false;const h=(m.querySelector('h2')||{}).textContent||'';if(/\?\s*$/.test(h.trim()))return false;
+ return cfCampos(m).length>0}
+function cfBox(titulo,corpo,botoes){cfFechar();const d=document.createElement('div');d.id='cfBox';d.className='modal-bg cf-bg';d.innerHTML=`<div class="modal cf-box" role="alertdialog"><h2>${titulo}</h2>${corpo}<div class="modal-actions">${botoes.map((b,i)=>`<button class="btn ${b.cls||''}" data-cfi="${i}">${b.t}</button>`).join('')}</div></div>`;
+ d.addEventListener('click',e=>{const b=e.target.closest('[data-cfi]');if(b){e.stopPropagation();cfFechar();botoes[+b.dataset.cfi].fn&&botoes[+b.dataset.cfi].fn()}else if(e.target===d){e.stopPropagation();cfFechar()}});document.body.appendChild(d);const p=d.querySelector('.btn.primary');if(p)p.focus()}
+function cfFechar(){const b=document.getElementById('cfBox');if(b)b.remove()}
+function cfResumo(m){const L=cfCampos(m);const n=L.length;return `<p class="small muted" style="margin-top:-4px">Confira os dados antes de salvar.</p><table class="cf-res"><tbody>${L.slice(0,22).map(([l,v])=>`<tr><td>${esc(l)}</td><td><b>${esc(v.length>160?v.slice(0,160)+'…':v)}</b></td></tr>`).join('')}</tbody></table>${n>22?`<p class="small muted">+ ${n-22} campo(s)</p>`:''}`}
+function cfPedir(t){const m=t.closest('#modal');const h=((m.querySelector('h2')||{}).textContent||'Lançamento').replace(/^\s*\+\s*/,'').trim();
+ cfBox('Confirmar: '+esc(h),cfResumo(m),[{t:'Revisar'},{t:'Confirmar e salvar',cls:'primary',fn:()=>cfExec(t)}])}
+function cfExec(t,depois){t._cfOk=1;CF.salvando=true;t.click();
+ // o clique dispara a ação; acompanha o resultado
+ let n=0;const iv=setInterval(()=>{n++;const fim=!document.body.contains(t)||!t.disabled;if(fim||n>200){clearInterval(iv);t._cfOk=0;CF.salvando=false;const ok=!document.getElementById('modal')||!document.body.contains(t);if(ok)CF.sujo=false;if(depois)depois(ok)}},60)}
+function cfPrimario(){const m=document.getElementById('modal');if(!m)return null;const L=[...m.querySelectorAll('.modal-actions .btn.primary[data-act], .btn.primary[data-act]')].filter(b=>b.offsetParent!==null&&!b.disabled&&b.dataset.act!=='close');return L[L.length-1]||null}
+// pergunta ao sair com alterações não salvas; seguir() roda se sair (salvando ou descartando)
+function cfSair(seguir){const p=cfPrimario();
+ cfBox('Alterações não salvas',`<p>Você preencheu dados que ainda <b>não foram salvos</b>. Deseja salvar antes de sair?</p>`,[{t:'Continuar editando'},{t:'Sair sem salvar',cls:'danger',fn:()=>{CF.sujo=false;closeModal();seguir&&seguir()}}].concat(p?[{t:'Salvar e sair',cls:'primary',fn:()=>cfExec(p,ok=>{if(ok)seguir&&seguir()})}]:[]))}
+const cfAberto=()=>CF.sujo&&!!document.getElementById('modal');
+// marca alterações feitas dentro do formulário aberto
+['input','change'].forEach(e=>document.addEventListener(e,ev=>{const t=ev.target;if(t&&t.closest&&t.closest('#modal')&&!t.closest('#cfBox')&&t.matches('input,select,textarea'))CF.sujo=true},true));
+// fechar por clique fora, "Cancelar" ou X
+document.addEventListener('click',ev=>{if(ev.target&&ev.target.id==='modal'&&cfAberto()){ev.stopImmediatePropagation();cfSair()}},true);
+ACT.close=()=>{if(cfAberto())cfSair();else closeModal()};
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&document.getElementById('cfBox')){cfFechar()}});
+// toda janela nova começa "limpa"
+const _cfClose=closeModal;closeModal=function(){CF.sujo=false;return _cfClose.apply(this,arguments)};
+// trocar de tela
+const _cfGo=go;go=async function(){const a=arguments,self=this;if(cfAberto()&&!CF.salvando){cfSair(()=>_cfGo.apply(self,a));return}return _cfGo.apply(this,a)};
+// fechar a aba / recarregar
+window.addEventListener('beforeunload',ev=>{if(cfAberto()&&!(typeof SESS!=='undefined'&&SESS.saindo)){ev.preventDefault();ev.returnValue='';return ''}});
 iniciar();
