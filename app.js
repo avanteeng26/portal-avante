@@ -1,4 +1,4 @@
-'use strict';const APP_VERSAO='20261203170904';
+'use strict';const APP_VERSAO='20261205152303';
 'use strict';
 // =====================================================================
 //  PORTAL AVANTE · versão 1 (fase RH) · HTML + JavaScript + Supabase
@@ -1589,6 +1589,7 @@ function campoLog(c,v){const id='cf_'+c.c;v=v??'';const req=c.req?' *':'';let h;
  else if(c.t==='veic')h=sel((LG.vs||[]).filter(x=>!['Devolvido','Vendido'].includes(x.situacao)||x.id===v).map(x=>[x.id,x.placa+' · '+(x.modelo||x.tipo)+(x.propriedade==='Alugado'?' (alugado)':'')]),v);
  else if(c.t==='func')h=sel((LG.fs||[]).filter(f=>f.status!=='Desligado'||f.id===v).map(f=>[f.id,f.nome+' · '+f.matricula]),v);
  else if(c.t==='obra')h=sel(obrasUser().map(o=>[o.id,obLbl(o)]),v);
+ else if(c.t==='usr')h=sel((S.ref.usuarios||[]).filter(u=>u.ativo!==false||u.id===v).map(u=>[u.id,u.nome||u.email]),v);
  else if(c.t==='bool')return `<div style="grid-column:span ${c.w||1}"><label style="display:flex;gap:8px;align-items:center;color:var(--text);margin-top:30px"><input type="checkbox" id="${id}" ${v?'checked':''} style="width:auto"> ${esc(c.l)}</label></div>`;
  else if(c.t==='area')h=`<textarea id="${id}" rows="2">${esc(v)}</textarea>`;
  else if(c.t==='date')h=`<input type="date" id="${id}" value="${esc(String(v).slice(0,10))}">`;
@@ -1597,7 +1598,7 @@ function campoLog(c,v){const id='cf_'+c.c;v=v??'';const req=c.req?' *':'';let h;
  return `<div style="grid-column:span ${c.w||1}"><label>${esc(c.l)}${req}</label>${h}</div>`}
 function lerCamposLog(cfg){const o={};for(const c of cfg.campos){const el=$('#cf_'+c.c);if(!el)continue;let v;
  if(c.t==='bool')v=el.checked;else if(c.t==='num'||c.t==='money')v=numBR(el.value);else v=el.value.trim()===''?null:el.value.trim();if(c.up&&v)v=v.toUpperCase();o[c.c]=v}return o}
-function crudModal(id,row){const cfg=CRUD[id];const novo=!row;row=row||(cfg.def?cfg.def():{});
+function crudModal(id,row){const cfg=CRUD[id];const novo=!row||!row[cfg.pk||'id'];row=row||(cfg.def?cfg.def():{});
  openModal(`<h2>${novo?cfg.novo:'Editar'}</h2><div class="grid" style="grid-template-columns:repeat(${cfg.colsForm||2},minmax(0,1fr));gap:0 12px">${cfg.campos.map(c=>c.so&&!c.so(row)?'':campoLog(c,row[c.c])).join('')}</div>
  ${cfg.anexo&&perm(cfg.mod,'incluir')?`<label>Anexo (${cfg.anexo}) · PDF ou foto</label><input type="file" id="cfArq" accept=".pdf,.jpg,.jpeg,.png">${row.arquivo_path?'<p class="small muted">Já existe um anexo; enviar outro substitui.</p>':''}`:''}
  <div id="cfPrev" class="small mt"></div><div id="err" class="err"></div>
@@ -1608,10 +1609,10 @@ Object.assign(ACT,{cfNovo:t=>crudModal(t.dataset.cfg),cfEditar:t=>{const cfg=CRU
  cfSalvar:async t=>{const cfg=CRUD[t.dataset.cfg];const id=t.dataset.id;const row=lerCamposLog(cfg);if(cfg.id==='abast'&&row.data)S._abData=row.data!==dk(T0)?row.data:null;
   for(const c of cfg.campos)if(c.req&&(row[c.c]==null||row[c.c]==='')&&(!c.so||c.so(row))){$('#err').textContent='Preencha: '+c.l+'.';return}
   if(cfg.valida){const e=cfg.valida(row,id);if(e){$('#err').textContent=e;return}}
-  const fl=$('#cfArq')&&$('#cfArq').files[0];if(fl&&(fl.size>10*1024*1024||!/\.(pdf|jpe?g|png)$/i.test(fl.name))){$('#err').textContent='Anexo: PDF, JPG ou PNG de até 10 MB.';return}
+  const fl=$('#cfArq')&&$('#cfArq').files[0];if(cfg.anexoObrig&&!fl&&!(id&&((D().L||[]).find(x=>String(x[cfg.pk||'id'])===id)||{}).arquivo_path)){$('#err').textContent='Anexe '+cfg.anexo+' (obrigatório).';return}if(fl&&(fl.size>10*1024*1024||!/\.(pdf|jpe?g|png)$/i.test(fl.name))){$('#err').textContent='Anexo: PDF, JPG ou PNG de até 10 MB.';return}
   if(cfg.antes)cfg.antes(row);let rid=id;const pk=cfg.pk||'id';
   try{if(id)await S.api.update(cfg.tabela,{[pk]:id},row);else if(cfg.upsert){await S.api.upsert(cfg.tabela,[row],pk);rid=row[pk]}else rid=(await S.api.insert(cfg.tabela,row))[0][pk]}catch(e){$('#err').textContent=String(e.message||e).replace(/^[a-z_]+: /,'');return}
-  if(fl){const path=`logistica/${cfg.tabela}/${rid}_${Date.now()}.${fl.name.split('.').pop().toLowerCase()}`;await S.api.upload(path,fl);await S.api.update(cfg.tabela,{[pk]:rid},{arquivo_path:path})}
+  if(fl){const path=`${cfg.pasta||'logistica'}/${cfg.tabela}/${rid}_${Date.now()}.${fl.name.split('.').pop().toLowerCase()}`;await S.api.upload(path,fl);await S.api.update(cfg.tabela,{[pk]:rid},{arquivo_path:path})}
   let msg='Salvo.';if(cfg.depois){try{msg=(await cfg.depois(row,rid,!id))||msg}catch(e){closeModal();toast('Salvo, mas: '+String(e.message||e).replace(/^[a-z_]+: /,''),true);reload();return}}
   closeModal();toast(msg);reload()},
  cfExcluir:async t=>{const cfg=CRUD[t.dataset.cfg];if(!confirm('Excluir este registro? A exclusão fica registrada na auditoria.'))return;try{await S.api.remove(cfg.tabela,{eq:{[cfg.pk||'id']:t.dataset.id}})}catch(e){$('#err').textContent=String(e.message||e).replace(/^[a-z_]+: /,'');return}closeModal();reload()},
@@ -1620,14 +1621,14 @@ Object.assign(ACT,{cfNovo:t=>crudModal(t.dataset.cfg),cfEditar:t=>{const cfg=CRU
 // filtros comuns (mês e veículo)
 const MESES12=()=>[0,1,2,3,4,5,6,7,8,9,10,11].map(i=>{const d=new Date(T0.getFullYear(),T0.getMonth()-i,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')});
 const mesLbl=k=>MESESL[+k.slice(5)-1].replace(/^./,c=>c.toUpperCase())+' de '+k.slice(0,4);
-function cfgFiltra(cfg,L){const m=S.params.lm||(cfg.periodo?MESES12()[0]:'todos');const v=S.params.lv||'';const q=(S.params.lq||'').toLowerCase();
- return L.filter(r=>(!cfg.periodo||m==='todos'||String(r[cfg.periodo]).slice(0,7)===m)&&(!v||r.veiculo_id===v||r.id===v)&&(!q||cfg.cols.map(c=>String(c[1](r))).join(' ').toLowerCase().includes(q)))}
+function cfgFiltra(cfg,L){const m=S.params.lm||(cfg.periodo?MESES12()[0]:'todos');const v=S.params.lv||'';const q=(S.params.lq||'').toLowerCase();const lo=cfg.filtroObra?S.params.lo||'':'';
+ return L.filter(r=>(!lo||r.obra_id===lo)&&(!cfg.filtra||cfg.filtra(r))&&(!cfg.periodo||m==='todos'||String(r[cfg.periodo]).slice(0,7)===m)&&(!v||r.veiculo_id===v||r.id===v)&&(!q||cfg.cols.map(c=>String(c[1](r))).join(' ').toLowerCase().includes(q)))}
 FIELD.push(ev=>{const t=ev.target;if(!t.dataset||!t.dataset.lf)return false;const k=t.dataset.lf;if(k==='lq'){if(ev.type==='input'){S.params.lq=t.value;const pos=t.selectionStart;render();const n=document.querySelector('[data-lf="lq"]');if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}}return true}if(ev.type==='change'){S.params[k]=t.value;render()}return true});
 function crud(cfg){CRUD[cfg.id]=cfg;cfg.mod=cfg.mod||'logistica';ROUTE_MOD[cfg.id]=cfg.mod;
- PAGES[cfg.id]={async load(){const[L]=await Promise.all([S.api.select(cfg.tabela,{order:cfg.ordem||[cfg.periodo||'criado_em',false]}),logBase(),cfg.load?cfg.load():null]);return {L}},
+ PAGES[cfg.id]={async load(){const[L]=await Promise.all([S.api.select(cfg.tabela,{order:cfg.ordem||[cfg.periodo||'criado_em',false]}),cfg.semLog?null:logBase(),cfg.load?cfg.load():null]);return {L}},
   html(){const all=D().L||[];const L=cfgFiltra(cfg,all);const m=S.params.lm||(cfg.periodo?MESES12()[0]:'todos');const ed=perm(cfg.mod,'editar');
    return `<h1>${cfg.titulo}</h1><p class="sub">${cfg.sub}</p>
-   <div class="toolbar">${cfg.periodo?`<select data-lf="lm"><option value="todos" ${m==='todos'?'selected':''}>Todos os meses</option>${MESES12().map(k=>`<option value="${k}" ${k===m?'selected':''}>${mesLbl(k)}</option>`).join('')}</select>`:''}${cfg.filtroVeic!==false?`<select data-lf="lv"><option value="">Todos os veículos</option>${(LG.vs||[]).map(v=>`<option value="${v.id}" ${v.id===S.params.lv?'selected':''}>${esc(v.placa)} · ${esc(v.modelo||v.tipo)}</option>`).join('')}</select>`:''}<input data-lf="lq" placeholder="Buscar…" value="${esc(S.params.lq||'')}" style="max-width:220px"><span class="sp"></span>${cfg.extraBtn?cfg.extraBtn():''}${perm(cfg.mod,'exportar')?`<button class="btn sm" data-act="cfCsv" data-cfg="${cfg.id}">Exportar CSV</button>`:''}${perm(cfg.mod,'incluir')?`<button class="btn primary" data-act="cfNovo" data-cfg="${cfg.id}">${cfg.novo}</button>`:''}</div>
+   <div class="toolbar">${cfg.periodo?`<select data-lf="lm"><option value="todos" ${m==='todos'?'selected':''}>Todos os meses</option>${MESES12().map(k=>`<option value="${k}" ${k===m?'selected':''}>${mesLbl(k)}</option>`).join('')}</select>`:''}${cfg.filtroVeic!==false?`<select data-lf="lv"><option value="">Todos os veículos</option>${(LG.vs||[]).map(v=>`<option value="${v.id}" ${v.id===S.params.lv?'selected':''}>${esc(v.placa)} · ${esc(v.modelo||v.tipo)}</option>`).join('')}</select>`:''}${cfg.filtroObra?`<select data-lf="lo"><option value="">Todas as obras</option>${obrasUser().map(o=>`<option value="${o.id}" ${o.id===S.params.lo?'selected':''}>${esc(obLbl(o))}</option>`).join('')}</select>`:''}${cfg.filtros?cfg.filtros():''}<input data-lf="lq" placeholder="Buscar…" value="${esc(S.params.lq||'')}" style="max-width:220px"><span class="sp"></span>${cfg.extraBtn?cfg.extraBtn():''}${perm(cfg.mod,'exportar')?`<button class="btn sm" data-act="cfCsv" data-cfg="${cfg.id}">Exportar CSV</button>`:''}${perm(cfg.mod,'incluir')?`<button class="btn primary" data-act="cfNovo" data-cfg="${cfg.id}">${cfg.novo}</button>`:''}</div>
    ${cfg.kpis?`<div class="grid kpis">${cfg.kpis(L,all)}</div>`:''}
    <div class="card tablewrap mt"><table><thead><tr>${cfg.cols.map(c=>`<th${c[2]?' style="text-align:right"':''}>${c[0]}</th>`).join('')}<th></th></tr></thead><tbody>
    ${L.map(r=>`<tr>${cfg.cols.map(c=>`<td${c[2]?' style="text-align:right;white-space:nowrap"':''}>${c[1](r)}</td>`).join('')}<td style="white-space:nowrap;text-align:right">${cfg.acoes?cfg.acoes(r):''}${r.arquivo_path?`<button class="btn sm" data-act="cfArq" data-cfg="${cfg.id}" data-id="${r[cfg.pk||'id']}">Anexo</button> `:''}${ed?`<button class="btn sm" data-act="cfEditar" data-cfg="${cfg.id}" data-id="${r[cfg.pk||'id']}">Editar</button>`:''}</td></tr>`).join('')||`<tr><td colspan="${cfg.cols.length+1}" class="muted">Nenhum registro${cfg.periodo&&m!=='todos'?' neste mês':''}.</td></tr>`}
@@ -7414,4 +7415,345 @@ const _cfClose=closeModal;closeModal=function(){CF.sujo=false;return _cfClose.ap
 const _cfGo=go;go=async function(){const a=arguments,self=this;if(cfAberto()&&!CF.salvando){cfSair(()=>_cfGo.apply(self,a));return}return _cfGo.apply(this,a)};
 // fechar a aba / recarregar
 window.addEventListener('beforeunload',ev=>{if(cfAberto()&&!(typeof SESS!=='undefined'&&SESS.saindo)){ev.preventDefault();ev.returnValue='';return ''}});
+// ================================================================ SST · SISTEMA DE GESTÃO (registros que alimentam o Painel de SST)
+// ocorrências + investigação · DSS e inspeções · plano de ação · auditorias · requisitos legais · fiscalizações · HHT manual · certificados externos
+Object.assign(TITLES,{sstpainel:'Painel de SST',sstocor:'Ocorrências',sstprog:'DSS e inspeções',sstacoes:'Plano de ação',sstaud:'Auditorias internas',sstleg:'Requisitos legais',sstfisc:'Fiscalizações',ssthht:'HHT',sstcert:'Certificados externos'});
+(function(){const s=SECTORS.find(x=>x.id==='sst');if(!s)return;s.items.unshift({id:'sstpainel',t:'Painel de SST'});
+ s.items.splice(1,0,{grp:'sstsg',t:'Sistema de gestão',sub:[{id:'sstocor',t:'Ocorrências e acidentes'},{id:'sstprog',t:'DSS e inspeções'},{id:'sstacoes',t:'Plano de ação'},{id:'sstaud',t:'Auditorias internas'},{id:'sstleg',t:'Requisitos legais'},{id:'sstfisc',t:'Fiscalizações'},{id:'ssthht',t:'HHT (manual)'},{id:'sstcert',t:'Certificados externos'}]})})();
+ROUTE_MOD.sstpainel='sstg';
+const SG={};
+const SG_PASTA='sstg';
+const sgNum=(p,n)=>p+'-'+String(n||0).padStart(4,'0');
+const sgUsr=id=>((S.ref.usuarios||[]).find(u=>u.id===id)||{}).nome||'';
+const sgObra=id=>id?obraNome(id):'Empresa';
+async function sgFs(){if(!LG.fs||!LG.fs.length||LG.fs[0].data_admissao===undefined)LG.fs=await S.api.select('funcionarios',{cols:'id,matricula,nome,cpf,status,funcao_id,obra_referencia_id,data_admissao,data_desligamento',order:['nome']}).catch(()=>[]);return LG.fs}
+async function sgUp(inp,pasta){const f=inp&&inp.files&&inp.files[0];if(!f)return null;if(f.size>15e6)throw new Error('Arquivo acima de 15 MB.');const path=`${SG_PASTA}/${pasta}/${Date.now()}-${semAc(f.name).replace(/[^A-Za-z0-9._-]+/g,'_').slice(-60)}`;await S.api.upload(path,f);return path}
+const sgVer=(p,l)=>p?`<button class="btn sm" data-act="docVer" data-path="${esc(p)}">${l||'Anexo'}</button> `:'';
+const SG_OC_TIPOS=['Acidente com afastamento','Acidente sem afastamento','Quase acidente','Condição insegura (REC)','Desvio comportamental'];
+const sgAcid=t=>/^Acidente/.test(t||'');const sgInvNec=t=>sgAcid(t)||t==='Quase acidente';
+const sgStPill=st=>pill(st,{Aberta:'warn','Em investigação':'info','Em tratamento':'info','Em andamento':'info',Concluída:'ok',Cancelada:'',Programada:'info',Realizada:'ok','Não realizada':'bad'}[st]||'');
+const sgVencido=(prazo,st)=>prazo&&!['Concluída','Cancelada','Realizada'].includes(st)&&String(prazo).slice(0,10)<dk(T0);
+
+// ---------------------------------------------------------------- OCORRÊNCIAS
+crud({id:'sstocor',mod:'sstg',tabela:'sst_ocorrencias',periodo:'data',semLog:true,filtroVeic:false,filtroObra:true,pasta:SG_PASTA,titulo:'Ocorrências e acidentes',novo:'+ Registrar ocorrência',anexo:'foto do local',
+ sub:'Acidentes, quase acidentes, condições inseguras (REC) e desvios. Acidentes avisam na hora o Coordenador de SSMA e a Diretoria. Conclusão só com evidência da correção.',
+ load:()=>sgFs(),def:()=>({data:dk(T0),gravidade:'Média',tipo:'Condição insegura (REC)'}),
+ campos:[{c:'tipo',l:'Tipo',t:'sel',op:SG_OC_TIPOS,req:1,w:2},{c:'data',l:'Data',t:'date',req:1},{c:'hora',l:'Hora',ph:'09:40'},{c:'obra_id',l:'Obra',t:'obra',req:1,w:2},{c:'local',l:'Local / frente de serviço',w:2},
+  {c:'funcionario_id',l:'Trabalhador envolvido',t:'func',w:2},{c:'descricao',l:'O que aconteceu',t:'area',req:1,w:2},{c:'gravidade',l:'Gravidade',t:'sel',op:['Baixa','Média','Alta','Crítica'],req:1},
+  {c:'dias_afastamento',l:'Dias de afastamento',t:'num'},{c:'cat_numero',l:'Nº da CAT'},
+  {c:'acao_imediata',l:'Ação imediata tomada',t:'area',w:2},{c:'responsavel_id',l:'Responsável pela correção',t:'usr'},{c:'prazo',l:'Prazo para corrigir',t:'date'}],
+ valida:r=>{if(r.prazo&&r.prazo<r.data)return 'O prazo não pode ser anterior à data.';if(r.data>dk(T0))return 'A data não pode ser futura.';if(['Condição insegura (REC)','Desvio comportamental'].includes(r.tipo)&&!r.prazo)return 'Informe o prazo para corrigir.';return null},
+ antes:r=>{if(!r.dias_afastamento||r.tipo!=='Acidente com afastamento')r.dias_afastamento=null;if(!sgAcid(r.tipo))r.cat_numero=null},
+ prev:()=>{const t=($('#cf_tipo')||{}).value||'';const sh=(id,v)=>{const e=$('#cf_'+id);if(e)e.parentElement.style.display=v?'':'none'};sh('funcionario_id',sgInvNec(t)||t==='Desvio comportamental');sh('dias_afastamento',t==='Acidente com afastamento');sh('cat_numero',sgAcid(t))},
+ depois:async(r,id,novo)=>{if(novo){await evento('Registrou ocorrência SST',r.tipo+' · '+obraNome(r.obra_id));if(sgInvNec(r.tipo))await S.api.update('sst_ocorrencias',{id},{status:'Em investigação'}).catch(()=>{});else if(r.prazo)await S.api.update('sst_ocorrencias',{id},{status:'Em tratamento'}).catch(()=>{});
+  if(r.responsavel_id&&r.responsavel_id!==S.user.id)await notificar({usuario:r.responsavel_id,titulo:'Ocorrência de SST para corrigir: '+r.tipo,texto:obraNome(r.obra_id)+' · prazo '+(r.prazo?fD(r.prazo):'—')+' · '+r.descricao.slice(0,140),link:'sstocor'})}
+  return sgAcid(r.tipo)?'Registrado. Coordenador de SSMA e Diretoria foram avisados.':'Registrado.'},
+ kpis:L=>{const v=L.filter(o=>o.status!=='Cancelada');return kc('Acidentes com afastamento',v.filter(o=>o.tipo==='Acidente com afastamento').length,'',v.some(o=>o.tipo==='Acidente com afastamento')?'bad':'ok')+kc('Sem afastamento · quase acidentes',v.filter(o=>o.tipo==='Acidente sem afastamento').length+' · '+v.filter(o=>o.tipo==='Quase acidente').length,'')+kc('REC e desvios',v.filter(o=>/REC|Desvio/.test(o.tipo)).length,v.filter(o=>/REC|Desvio/.test(o.tipo)&&o.status==='Concluída').length+' corrigidos')+kc('Em atraso',v.filter(o=>sgVencido(o.prazo,o.status)).length,'prazo de correção vencido',v.some(o=>sgVencido(o.prazo,o.status))?'bad':'ok')},
+ cols:[['Nº',o=>`<b>${sgNum('OC',o.numero)}</b>`],['Data',o=>fD(o.data)],['Tipo',o=>pill(o.tipo,sgAcid(o.tipo)?'bad':o.tipo==='Quase acidente'?'warn':'info')],['Obra',o=>esc(obraNome(o.obra_id))],['Descrição',o=>`<span class="small">${esc(String(o.descricao||'').slice(0,90))}</span>`],['Gravidade',o=>esc(o.gravidade)],
+  ['Prazo',o=>o.prazo?`<span style="${sgVencido(o.prazo,o.status)?'color:var(--bad);font-weight:600':''}">${fD(o.prazo)}</span>`:'—'],['Situação',o=>sgStPill(o.status)+(sgInvNec(o.tipo)?`<div class="small muted">${o.inv_concluida_em?'investigação concluída':'investigação pendente'}</div>`:'')]],
+ acoes:o=>{const ed=perm('sstg','editar')&&!['Concluída','Cancelada'].includes(o.status);return (sgInvNec(o.tipo)&&perm('sstg','editar')?`<button class="btn sm" data-act="sgInv" data-id="${o.id}">Investigação</button> `:'')+(ed?`<button class="btn sm" data-act="sgAcaoNova" data-oc="${o.id}">+ Ação</button> <button class="btn sm primary" data-act="sgOcConcluir" data-id="${o.id}">Concluir</button> `:'')+sgVer(o.evidencia_path,'Evidência')+sgVer(o.inv_arquivo,'Investigação')+(ed&&perm('sstg','excluir')?`<button class="btn sm" data-act="sgOcCancelar" data-id="${o.id}">Cancelar</button> `:'')},
+ nota:'Acidentes e quase acidentes exigem investigação (IT-SSMA-05) com pelo menos uma ação no plano de ação. REC e desvios exigem prazo e evidência da correção.'});
+const sgOc=id=>(D().L||[]).find(x=>x.id===id);
+Object.assign(ACT,{
+ sgInv:t=>{const o=sgOc(t.dataset.id);openModal(`<h2>Investigação · ${sgNum('OC',o.numero)}</h2><p class="small muted" style="margin-top:-6px">${esc(o.tipo)} · ${fD(o.data)} · ${esc(obraNome(o.obra_id))}<br>${esc(o.descricao)}</p>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px"><div><label>Método</label><select id="ivM">${['5 Porquês','Ishikawa (espinha de peixe)','Árvore de causas','Outro'].map(x=>`<option ${x===o.inv_metodo?'selected':''}>${x}</option>`).join('')}</select></div><div><label>Equipe</label><input id="ivE" value="${esc(o.inv_equipe||'')}"></div></div>
+  <label>Causas identificadas</label><textarea id="ivC" rows="3">${esc(o.inv_causas||'')}</textarea><label>Causa raiz</label><textarea id="ivR" rows="2">${esc(o.inv_causa_raiz||'')}</textarea>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px"><div><label>Concluída em (deixe vazio se em andamento)</label><input type="date" id="ivD" value="${esc(String(o.inv_concluida_em||'').slice(0,10))}"></div><div><label>Relatório (PDF ou foto)</label><input type="file" id="ivA" accept=".pdf,image/*"></div></div>
+  <p class="small muted">Depois de salvar, cadastre as ações em "+ Ação". A investigação só conta como concluída no painel com data de conclusão e pelo menos uma ação.</p><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgInvOk" data-id="${o.id}">Salvar investigação</button></div>`,true)},
+ sgInvOk:async t=>{const o=sgOc(t.dataset.id);const d=$('#ivD').value;if(d&&!$('#ivR').value.trim()){$('#err').textContent='Para concluir, informe a causa raiz.';return}
+  const arq=await sgUp($('#ivA'),'investigacoes');await S.api.update('sst_ocorrencias',{id:o.id},{inv_metodo:$('#ivM').value,inv_equipe:$('#ivE').value.trim()||null,inv_causas:$('#ivC').value.trim()||null,inv_causa_raiz:$('#ivR').value.trim()||null,inv_concluida_em:d||null,inv_arquivo:arq||o.inv_arquivo||null,status:o.status==='Em investigação'&&d?'Em tratamento':o.status});
+  await evento('Registrou investigação SST',sgNum('OC',o.numero));closeModal();toast('Investigação salva.');reload()},
+ sgOcConcluir:t=>{const o=sgOc(t.dataset.id);if(sgInvNec(o.tipo)&&!o.inv_concluida_em){toast('Conclua a investigação antes de encerrar a ocorrência.',true);return}
+  openModal(`<h2>Concluir ${sgNum('OC',o.numero)}</h2><p class="small muted" style="margin-top:-6px">${esc(o.tipo)} · ${esc(o.descricao).slice(0,160)}</p><label>Data da correção *</label><input type="date" id="ocD" value="${dk(T0)}"><label>Evidência da correção (foto ou PDF) *</label><input type="file" id="ocA" accept=".pdf,image/*"><label>Observação</label><input id="ocO"><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgOcConcluirOk" data-id="${o.id}">Concluir</button></div>`)},
+ sgOcConcluirOk:async t=>{const o=sgOc(t.dataset.id);if(!$('#ocA').files[0]){$('#err').textContent='Anexe a evidência da correção.';return}const d=$('#ocD').value;if(!d){$('#err').textContent='Informe a data.';return}
+  const p=await sgUp($('#ocA'),'ocorrencias');await S.api.update('sst_ocorrencias',{id:o.id},{status:'Concluída',concluida_em:d,evidencia_path:p,acao_imediata:o.acao_imediata||($('#ocO').value.trim()||null)});await evento('Concluiu ocorrência SST',sgNum('OC',o.numero));closeModal();toast('Concluída.');reload()},
+ sgOcCancelar:async t=>{const o=sgOc(t.dataset.id);const m=prompt('Motivo do cancelamento (ex.: registro em duplicidade):');if(!m)return;await S.api.update('sst_ocorrencias',{id:o.id},{status:'Cancelada',motivo_cancel:m});reload()}});
+
+// ---------------------------------------------------------------- DSS E INSPEÇÕES
+crud({id:'sstprog',mod:'sstg',tabela:'sst_programacao',periodo:'data_prevista',ordem:['data_prevista',false],semLog:true,filtroVeic:false,filtroObra:true,pasta:SG_PASTA,titulo:'DSS e inspeções',novo:'+ Programar',
+ sub:'Programação (planejado) e registro em campo (realizado). DSS só conta como realizado com a lista de presença anexada; inspeção, com checklist ou foto.',
+ load:()=>sgFs(),def:()=>({tipo:'DSS',data_prevista:dk(T0)}),
+ filtros:()=>`<select data-lf="lt"><option value="">DSS e inspeções</option>${['DSS','Inspeção'].map(x=>`<option ${S.params.lt===x?'selected':''}>${x}</option>`).join('')}</select>`,filtra:r=>!S.params.lt||r.tipo===S.params.lt,
+ campos:[{c:'tipo',l:'Tipo',t:'sel',op:['DSS','Inspeção'],req:1},{c:'data_prevista',l:'Data prevista',t:'date',req:1},{c:'obra_id',l:'Obra',t:'obra',req:1,w:2},{c:'tema',l:'Tema / checklist',w:2},{c:'responsavel_id',l:'Responsável',t:'usr',w:2}],
+ extraBtn:()=>perm('sstg','incluir')?'<button class="btn sm" data-act="sgRecorr">Programar recorrência</button>':'',
+ kpis:L=>{const due=L.filter(p=>String(p.data_prevista).slice(0,10)<=dk(T0)&&p.status!=='Cancelada');const pc=t=>{const x=due.filter(p=>p.tipo===t);return x.length?N(x.filter(p=>p.status==='Realizada').length/x.length*100,1)+'%':'—'};
+  return kc('DSS realizados',pc('DSS'),'das programadas até hoje')+kc('Inspeções realizadas',pc('Inspeção'),'das programadas até hoje')+kc('Pendentes de registro',due.filter(p=>p.status==='Programada').length,'data passou e não foi registrada',due.some(p=>p.status==='Programada')?'bad':'ok')},
+ cols:[['Data',p=>fD(p.data_prevista)],['Tipo',p=>esc(p.tipo)],['Obra',p=>esc(obraNome(p.obra_id))],['Tema',p=>esc(p.tema||'—')],['Responsável',p=>esc(sgUsr(p.responsavel_id)||'—')],
+  ['Situação',p=>p.status==='Programada'&&String(p.data_prevista).slice(0,10)<dk(T0)?pill('Atrasada','bad'):sgStPill(p.status)],['Presentes',p=>p.tipo==='DSS'&&p.status==='Realizada'?String(p.n_presentes||0):'—',1]],
+ acoes:p=>(p.status==='Programada'&&perm('sstg','editar')?`<button class="btn sm primary" data-act="sgReg" data-id="${p.id}">Registrar</button> <button class="btn sm" data-act="sgNaoReal" data-id="${p.id}">Não realizada</button> `:'')+sgVer(p.lista_path,'Lista')});
+const sgPr=id=>(D().L||[]).find(x=>x.id===id);
+Object.assign(ACT,{
+ sgRecorr:()=>openModal(`<h2>Programar recorrência</h2><p class="small muted" style="margin-top:-6px">Cria uma programação por semana no dia escolhido, entre as datas.</p><div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px">
+  <div><label>Tipo</label><select id="rcT"><option>DSS</option><option>Inspeção</option></select></div><div><label>Dia da semana</label><select id="rcW">${['Segunda','Terça','Quarta','Quinta','Sexta','Sábado'].map((x,i)=>`<option value="${i+1}">${x}</option>`).join('')}</select></div>
+  <div style="grid-column:span 2"><label>Obra</label><select id="rcO"><option value=""></option>${obrasUser().filter(o=>(o.status||'Em andamento')==='Em andamento').map(o=>`<option value="${o.id}">${esc(obLbl(o))}</option>`).join('')}</select></div>
+  <div><label>De</label><input type="date" id="rcI" value="${dk(T0)}"></div><div><label>Até</label><input type="date" id="rcF" value="${dk(addD(T0,90))}"></div>
+  <div style="grid-column:span 2"><label>Tema padrão (opcional)</label><input id="rcM"></div><div style="grid-column:span 2"><label>Responsável</label><select id="rcR"><option value=""></option>${(S.ref.usuarios||[]).filter(u=>u.ativo!==false).map(u=>`<option value="${u.id}">${esc(u.nome||u.email)}</option>`).join('')}</select></div></div><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgRecorrOk">Criar programação</button></div>`),
+ sgRecorrOk:async()=>{const o=$('#rcO').value,i=$('#rcI').value,f=$('#rcF').value,w=+$('#rcW').value;if(!o||!i||!f||f<i){$('#err').textContent='Informe a obra e um período válido.';return}const rows=[];let d=pdk(i);while(d<=pdk(f)){if(d.getDay()===w%7)rows.push({tipo:$('#rcT').value,obra_id:o,data_prevista:dk(d),tema:$('#rcM').value.trim()||null,responsavel_id:$('#rcR').value||null});d=addD(d,1)}
+  if(!rows.length){$('#err').textContent='Nenhuma data no período.';return}if(rows.length>120){$('#err').textContent='Período longo demais (máx. 120 datas).';return}await S.api.insert('sst_programacao',rows);await evento('Programou '+rows[0].tipo+' recorrente',rows.length+' datas · '+obraNome(o));closeModal();toast(rows.length+' data(s) programada(s).');reload()},
+ sgReg:async t=>{const p=sgPr(t.dataset.id);const fs=(await sgFs()).filter(f=>f.status!=='Desligado'&&f.obra_referencia_id===p.obra_id);const dss=p.tipo==='DSS';
+  openModal(`<h2>${dss?'DSS':'Inspeção'} · ${fD(p.data_prevista)}</h2><p class="small muted" style="margin-top:-6px">${esc(obraNome(p.obra_id))}</p>
+  <div class="grid" style="grid-template-columns:1fr 1fr;gap:0 12px"><div><label>Realizado em *</label><input type="date" id="rgD" value="${dk(T0)<String(p.data_prevista).slice(0,10)?String(p.data_prevista).slice(0,10):dk(T0)}"></div><div><label>Duração (min)</label><input id="rgM" inputmode="numeric" value="${dss?15:''}"></div></div>
+  <label>Tema${dss?' *':''}</label><input id="rgT" value="${esc(p.tema||'')}">
+  ${dss?`<label>Presentes (${fs.length} na obra) <a class="lp-link small" data-act="sgTodos">marcar todos</a></label><div class="sg-pres">${fs.map(f=>`<label><input type="checkbox" value="${f.id}" class="sgP"> ${esc(f.nome)}</label>`).join('')||'<span class="muted small">Nenhum funcionário com esta obra de referência.</span>'}</div><label>Outros presentes (terceiros, quantidade)</label><input id="rgX" inputmode="numeric" placeholder="0">`:''}
+  <label>${dss?'Observações':'Constatações (itens não conformes viram REC/ação)'}</label><textarea id="rgC" rows="2"></textarea>
+  <label>${dss?'Lista de presença assinada *':'Checklist preenchido'} (foto ou PDF)</label><input type="file" id="rgL" accept=".pdf,image/*" capture="environment">
+  <label>Foto${dss?'':' *'} (opcional se houver checklist)</label><input type="file" id="rgF" accept="image/*" capture="environment"><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgRegOk" data-id="${p.id}">Registrar realização</button></div>`,true)},
+ sgTodos:()=>document.querySelectorAll('.sgP').forEach(c=>{c.checked=true;c.dispatchEvent(new Event('change',{bubbles:true}))}),
+ sgRegOk:async t=>{const p=sgPr(t.dataset.id);const dss=p.tipo==='DSS';const d=$('#rgD').value;if(!d){$('#err').textContent='Informe a data.';return}if(d>dk(T0)){$('#err').textContent='A data não pode ser futura.';return}
+  if(dss&&!$('#rgT').value.trim()){$('#err').textContent='Informe o tema do DSS.';return}if(dss&&!$('#rgL').files[0]){$('#err').textContent='Anexe a lista de presença assinada.';return}if(!dss&&!$('#rgL').files[0]&&!$('#rgF').files[0]){$('#err').textContent='Anexe o checklist ou a foto da inspeção.';return}
+  const pres=[...document.querySelectorAll('.sgP:checked')].map(c=>c.value);const n=pres.length+(parseInt(($('#rgX')||{}).value)||0);if(dss&&!n){$('#err').textContent='Marque os presentes.';return}
+  const L=await sgUp($('#rgL'),'programacao'),F=await sgUp($('#rgF'),'programacao');
+  await S.api.update('sst_programacao',{id:p.id},{status:'Realizada',realizada_em:d,duracao_min:parseInt($('#rgM').value)||null,tema:$('#rgT').value.trim()||p.tema,presentes:pres,n_presentes:dss?n:null,constatacoes:$('#rgC').value.trim()||null,lista_path:L,arquivo_path:F});
+  await evento('Registrou '+p.tipo,obraNome(p.obra_id)+' · '+fD(d));closeModal();toast('Registrado.');reload()},
+ sgNaoReal:t=>{const p=sgPr(t.dataset.id);openModal(`<h2>${esc(p.tipo)} de ${fD(p.data_prevista)} não realizado</h2><label>Situação</label><select id="nrS"><option>Não realizada</option><option value="Cancelada">Cancelada (não conta no indicador)</option></select><label>Justificativa *</label><textarea id="nrJ" rows="2"></textarea><p class="small muted">"Cancelada" é para programação feita por engano ou obra parada; conta como exceção justificada.</p><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Voltar</button><button class="btn primary" data-act="sgNaoRealOk" data-id="${p.id}">Salvar</button></div>`)},
+ sgNaoRealOk:async t=>{const j=$('#nrJ').value.trim();if(!j){$('#err').textContent='Informe a justificativa.';return}await S.api.update('sst_programacao',{id:t.dataset.id},{status:$('#nrS').value,justificativa:j});closeModal();reload()}});
+
+// ---------------------------------------------------------------- PLANO DE AÇÃO
+const SG_ORIG=['Auditoria','Inspeção','Investigação de incidente','REC / desvio','Análise crítica','Requisito legal','Fiscalização','Outro'];
+crud({id:'sstacoes',mod:'sstg',tabela:'sst_acoes',ordem:['prazo',true],semLog:true,filtroVeic:false,filtroObra:true,pasta:SG_PASTA,titulo:'Plano de ação de SST',novo:'+ Nova ação',
+ sub:'Ações de auditorias, inspeções, investigações, REC e análise crítica. Só conclui com evidência anexada; o Coordenador de SSMA verifica a eficácia.',
+ load:()=>sgFs(),def:()=>{SG.ocAcao=null;SG.audAcao=null;return {origem:'Inspeção',prazo:dk(addD(T0,15))}},
+ filtros:()=>`<select data-lf="ls"><option value="">Todas as situações</option>${['Em aberto','Vencidas','Concluída','Cancelada'].map(x=>`<option ${S.params.ls===x?'selected':''}>${x}</option>`).join('')}</select>`,
+ filtra:a=>{const s=S.params.ls;return !s||(s==='Em aberto'?['Aberta','Em andamento'].includes(a.status):s==='Vencidas'?sgVencido(a.prazo,a.status):a.status===s)},
+ campos:[{c:'origem',l:'Origem',t:'sel',op:SG_ORIG,req:1},{c:'origem_ref',l:'Referência da origem',ph:'Ex.: OC-0012, auditoria 1/2026'},{c:'obra_id',l:'Obra (vazio = empresa)',t:'obra',w:2},{c:'descricao',l:'Ação',t:'area',req:1,w:2},{c:'causa',l:'Causa / constatação',t:'area',w:2},{c:'responsavel_id',l:'Responsável',t:'usr',req:1},{c:'prazo',l:'Prazo',t:'date',req:1}],
+ antes:r=>{if(SG.ocAcao){r.ocorrencia_id=SG.ocAcao;}if(SG.audAcao)r.auditoria_id=SG.audAcao},
+ depois:async(r,id,novo)=>{SG.ocAcao=null;SG.audAcao=null;if(novo&&r.responsavel_id&&r.responsavel_id!==S.user.id)await notificar({usuario:r.responsavel_id,titulo:'Nova ação de SST para você',texto:r.descricao.slice(0,160)+' · prazo '+fD(r.prazo),link:'sstacoes'});return 'Ação salva.'},
+ kpis:(L,all)=>{const ab=all.filter(a=>['Aberta','Em andamento'].includes(a.status)),ve=all.filter(a=>sgVencido(a.prazo,a.status));const due=all.filter(a=>a.status!=='Cancelada'&&String(a.prazo).slice(0,10)<=dk(T0));const ok=due.filter(a=>a.status==='Concluída'&&String(a.concluida_em||'').slice(0,10)<=String(a.prazo).slice(0,10));
+  return kc('Em aberto',ab.length,'')+kc('Vencidas',ve.length,'prazo passou',ve.length?'bad':'ok')+kc('Concluídas',all.filter(a=>a.status==='Concluída').length,'')+kc('Concluídas no prazo',due.length?N(ok.length/due.length*100,1)+'%':'—','das que já venceram',due.length&&ok.length<due.length?'warn':'')},
+ cols:[['Nº',a=>`<b>${sgNum('PA',a.numero)}</b>`],['Origem',a=>esc(a.origem)+(a.origem_ref?`<div class="small muted">${esc(a.origem_ref)}</div>`:'')],['Obra',a=>esc(sgObra(a.obra_id))],['Ação',a=>`<span class="small">${esc(String(a.descricao).slice(0,110))}</span>`],['Responsável',a=>esc(sgUsr(a.responsavel_id)||'—')],
+  ['Prazo',a=>`<span style="${sgVencido(a.prazo,a.status)?'color:var(--bad);font-weight:600':''}">${fD(a.prazo)}</span>`],['Situação',a=>(sgVencido(a.prazo,a.status)?pill('Vencida','bad'):sgStPill(a.status))+(a.eficaz!=null?`<div class="small muted">${a.eficaz?'eficaz':'não eficaz'}</div>`:'')]],
+ acoes:a=>(['Aberta','Em andamento'].includes(a.status)&&(perm('sstg','editar')||a.responsavel_id===S.user.id)?`<button class="btn sm primary" data-act="sgAcConcluir" data-id="${a.id}">Concluir</button> `:'')+(a.status==='Concluída'&&a.eficaz==null&&perm('sstg','aprovar')?`<button class="btn sm" data-act="sgAcEficacia" data-id="${a.id}">Eficácia</button> `:'')+sgVer(a.evidencia_path,'Evidência')});
+Object.assign(ACT,{
+ sgAcaoNova:async t=>{const oc=t.dataset.oc?sgOc(t.dataset.oc):null;const au=t.dataset.au?(D().L||[]).find(x=>x.id===t.dataset.au):null;const base=CRUD.sstacoes.def();SG.ocAcao=oc?oc.id:null;SG.audAcao=au?au.id:null;
+  await sgFs();crudModal('sstacoes',Object.assign(base,oc?{origem:sgInvNec(oc.tipo)?'Investigação de incidente':'REC / desvio',origem_ref:sgNum('OC',oc.numero),obra_id:oc.obra_id,causa:oc.inv_causa_raiz||oc.descricao}:{},au?{origem:'Auditoria',origem_ref:'Auditoria de '+fD(au.data),obra_id:au.obra_id||''}:{}))},
+ sgAcConcluir:t=>{const a=(D().L||[]).find(x=>x.id===t.dataset.id);openModal(`<h2>Concluir ${sgNum('PA',a.numero)}</h2><p class="small muted" style="margin-top:-6px">${esc(a.descricao)}</p><label>Concluída em *</label><input type="date" id="acD" value="${dk(T0)}"><label>Evidência de conclusão (foto ou PDF) *</label><input type="file" id="acA" accept=".pdf,image/*" capture="environment"><label>Observação</label><input id="acO"><div id="err" class="err"></div>
+  <div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgAcConcluirOk" data-id="${a.id}">Concluir ação</button></div>`)},
+ sgAcConcluirOk:async t=>{const a=(D().L||[]).find(x=>x.id===t.dataset.id);if(!$('#acA').files[0]){$('#err').textContent='Anexe a evidência de conclusão.';return}const d=$('#acD').value;if(!d||d>dk(T0)){$('#err').textContent='Informe uma data válida.';return}
+  const p=await sgUp($('#acA'),'acoes');await S.api.update('sst_acoes',{id:a.id},{status:'Concluída',concluida_em:d,evidencia_path:p,obs:$('#acO').value.trim()||a.obs||null});await evento('Concluiu ação SST',sgNum('PA',a.numero));closeModal();toast('Ação concluída.');reload()},
+ sgAcEficacia:t=>{const a=(D().L||[]).find(x=>x.id===t.dataset.id);openModal(`<h2>Verificação de eficácia · ${sgNum('PA',a.numero)}</h2><p class="small muted" style="margin-top:-6px">${esc(a.descricao)}</p><label>A ação foi eficaz?</label><select id="efV"><option value="1">Sim, eficaz</option><option value="0">Não eficaz (abrir nova ação)</option></select><label>Observação</label><input id="efO"><div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgAcEficaciaOk" data-id="${a.id}">Registrar</button></div>`)},
+ sgAcEficaciaOk:async t=>{const ef=$('#efV').value==='1';await S.api.update('sst_acoes',{id:t.dataset.id},{eficaz:ef,verificado_por:S.user.id,obs:$('#efO').value.trim()||null});closeModal();toast(ef?'Eficácia registrada.':'Registrado como não eficaz: abra uma nova ação.');reload()}});
+
+// ---------------------------------------------------------------- AUDITORIAS, REQUISITOS LEGAIS, FISCALIZAÇÕES, HHT, CERTIFICADOS
+crud({id:'sstaud',mod:'sstg',tabela:'sst_auditorias',ordem:['data',false],semLog:true,filtroVeic:false,pasta:SG_PASTA,titulo:'Auditorias internas de SST',novo:'+ Registrar auditoria',anexo:'relatório da auditoria',anexoObrig:true,
+ sub:'Auditorias internas semestrais (IT-SSMA-05). Cada não conformidade vira uma ação no plano de ação.',def:()=>({data:dk(T0),n_nc:0,n_obs:0}),
+ campos:[{c:'data',l:'Data',t:'date',req:1},{c:'auditor',l:'Auditor(es)',req:1},{c:'escopo',l:'Escopo',t:'area',req:1,w:2},{c:'obra_id',l:'Obra (vazio = empresa / várias)',t:'obra',w:2},{c:'n_nc',l:'Não conformidades',t:'num'},{c:'n_obs',l:'Observações / oportunidades',t:'num'},{c:'constatacoes',l:'Constatações',t:'area',w:2}],
+ antes:r=>{r.n_nc=r.n_nc||0;r.n_obs=r.n_obs||0},
+ kpis:L=>kc('Auditorias no ano',L.filter(a=>String(a.data).slice(0,4)===String(T0.getFullYear())).length,'meta 2 por ano'),
+ cols:[['Data',a=>fD(a.data)],['Escopo',a=>`<span class="small">${esc(String(a.escopo).slice(0,100))}</span>`],['Obra',a=>esc(sgObra(a.obra_id))],['Auditor',a=>esc(a.auditor)],['NC',a=>String(a.n_nc||0),1],['Obs.',a=>String(a.n_obs||0),1]],
+ acoes:a=>perm('sstg','incluir')?`<button class="btn sm" data-act="sgAcaoNova" data-au="${a.id}">+ Ação</button> `:''});
+crud({id:'sstleg',mod:'sstg',tabela:'sst_req_legais',ordem:['competencia',false],semLog:true,filtroVeic:false,filtroObra:true,pasta:SG_PASTA,titulo:'Requisitos legais (Ius Natura)',novo:'+ Lançar resultado do mês',anexo:'relatório do Ius Natura',anexoObrig:true,
+ sub:'Resultado mensal do checklist legal do Ius Natura por obra. Lance as contagens do relatório e anexe o relatório como evidência; o percentual é calculado pelo portal.',def:()=>({competencia:dk(new Date(T0.getFullYear(),T0.getMonth(),1)),fonte:'Lançamento manual',conformes:0,parciais:0,nao_conformes:0,nao_aplicaveis:0}),
+ campos:[{c:'obra_id',l:'Obra',t:'obra',req:1,w:2},{c:'competencia',l:'Mês de referência',t:'date',req:1},{c:'fonte',l:'Fonte',t:'sel',op:['Lançamento manual','Importação Ius Natura'],req:1},{c:'conformes',l:'Conformes',t:'num',req:1},{c:'parciais',l:'Parcialmente conformes',t:'num'},{c:'nao_conformes',l:'Não conformes',t:'num'},{c:'nao_aplicaveis',l:'Não aplicáveis',t:'num'},{c:'obs',l:'Observação',t:'area',w:2}],
+ antes:r=>{r.competencia=String(r.competencia).slice(0,7)+'-01';['conformes','parciais','nao_conformes','nao_aplicaveis'].forEach(k=>r[k]=Math.max(0,Math.round(r[k]||0)))},
+ valida:r=>(r.conformes||0)+(r.parciais||0)+(r.nao_conformes||0)>0?null:'Informe as contagens do relatório.',
+ cols:[['Mês',r=>mesLbl(String(r.competencia).slice(0,7))],['Obra',r=>esc(obraNome(r.obra_id))],['Conformes',r=>String(r.conformes),1],['Parciais',r=>String(r.parciais),1],['Não conformes',r=>String(r.nao_conformes),1],['N/A',r=>String(r.nao_aplicaveis),1],['% conforme',r=>{const t=r.conformes+r.parciais+r.nao_conformes;return t?`<b style="color:${r.conformes===t?'var(--ok)':'var(--bad)'}">${N(r.conformes/t*100,1)}%</b>`:'—'},1]],
+ acoes:r=>r.nao_conformes+r.parciais>0&&perm('sstg','incluir')?`<button class="btn sm" data-act="sgAcLeg" data-id="${r.id}">+ Ação</button> `:''});
+ACT.sgAcLeg=t=>{const r=(D().L||[]).find(x=>x.id===t.dataset.id);crudModal('sstacoes',Object.assign(CRUD.sstacoes.def(),{origem:'Requisito legal',origem_ref:'Ius Natura '+mesLbl(String(r.competencia).slice(0,7)),obra_id:r.obra_id}))};
+crud({id:'sstfisc',mod:'sstg',tabela:'sst_fiscalizacoes',ordem:['data',false],semLog:true,filtroVeic:false,filtroObra:true,pasta:SG_PASTA,titulo:'Fiscalizações e autuações',novo:'+ Registrar fiscalização',anexo:'termo ou auto',
+ sub:'Fiscalizações do Ministério do Trabalho (SRTE) e outros órgãos, com notificações e autos de infração.',def:()=>({data:dk(T0),orgao:'MTE / SRTE',tipo:'Fiscalização sem autuação',situacao:'Em aberto'}),
+ campos:[{c:'data',l:'Data',t:'date',req:1},{c:'obra_id',l:'Obra',t:'obra',req:1},{c:'orgao',l:'Órgão',req:1},{c:'tipo',l:'Tipo',t:'sel',op:['Fiscalização sem autuação','Notificação','Auto de infração','Interdição / embargo'],req:1},{c:'numero_auto',l:'Nº do auto / notificação'},{c:'nr_citada',l:'NR / item citado'},{c:'valor',l:'Valor da multa (R$)',t:'money'},{c:'situacao',l:'Situação',t:'sel',op:['Em aberto','Defesa apresentada','Encerrada']},{c:'prazo_defesa',l:'Prazo de defesa',t:'date'},{c:'descricao',l:'Descrição',t:'area',w:2}],
+ cols:[['Data',f=>fD(f.data)],['Obra',f=>esc(obraNome(f.obra_id))],['Tipo',f=>pill(f.tipo,/Auto|Interdi/.test(f.tipo)?'bad':f.tipo==='Notificação'?'warn':'ok')],['Nº',f=>esc(f.numero_auto||'—')],['NR',f=>esc(f.nr_citada||'—')],['Valor',f=>f.valor?BRL2(+f.valor):'—',1],['Situação',f=>esc(f.situacao)]]});
+crud({id:'ssthht',mod:'sstg',tabela:'sst_hht',ordem:['periodo_ini',false],semLog:true,filtroVeic:false,filtroObra:true,pasta:SG_PASTA,titulo:'HHT · lançamento manual',novo:'+ Lançar HHT',anexo:'planilha ou relatório de origem',
+ sub:'O HHT é calculado automaticamente pelas horas do ponto do portal. Lance aqui só o que não está no ponto: histórico, terceiros e meses antes da implantação. Não lance meses que já têm ponto, para não contar em dobro.',
+ def:()=>({origem:'Terceiros',periodo_ini:dk(new Date(T0.getFullYear(),T0.getMonth()-1,1)),periodo_fim:dk(new Date(T0.getFullYear(),T0.getMonth(),0))}),
+ campos:[{c:'obra_id',l:'Obra (vazio = empresa)',t:'obra',w:2},{c:'periodo_ini',l:'De',t:'date',req:1},{c:'periodo_fim',l:'Até',t:'date',req:1},{c:'hht',l:'HHT (horas-homem)',t:'num',req:1},{c:'efetivo_medio',l:'Efetivo médio',t:'num'},{c:'origem',l:'Origem',t:'sel',op:['Histórico','Terceiros','Sem ponto no portal'],req:1},{c:'obs',l:'Observação',t:'area',w:2}],
+ valida:r=>r.periodo_fim<r.periodo_ini?'Período inválido.':!(r.hht>=0)?'Informe o HHT.':null,
+ cols:[['Período',h=>fD(h.periodo_ini)+' a '+fD(h.periodo_fim)],['Obra',h=>esc(sgObra(h.obra_id))],['HHT',h=>N(+h.hht,0),1],['Efetivo médio',h=>h.efetivo_medio?N(+h.efetivo_medio,1):'—',1],['Origem',h=>esc(h.origem)],['Obs.',h=>`<span class="small">${esc(h.obs||'')}</span>`]]});
+crud({id:'sstcert',mod:'sst',tabela:'sst_certificados',ordem:['data',false],semLog:true,filtroVeic:false,pasta:'sst',titulo:'Certificados externos de NR',novo:'+ Registrar certificado',anexo:'certificado',anexoObrig:true,
+ sub:'Certificados de treinamentos feitos fora do portal (antes da implantação, em outra empresa ou por terceiros). Contam no indicador de NRs em dia e no farol.',
+ load:async()=>{await sgFs();if(!SS.tr)await sstBase()},def:()=>({data:dk(T0)}),
+ campos:[{c:'funcionario_id',l:'Trabalhador',t:'func',req:1,w:2},{c:'treinamento_id',l:'Treinamento (NR)',t:'sel',op:()=>(SS.tr||[]).filter(t=>t.ativo!==false).map(t=>[t.id,t.codigo+' · '+t.nome]),req:1,w:2},{c:'data',l:'Data de conclusão',t:'date',req:1},{c:'validade',l:'Validade (vazio = calcula pela NR)',t:'date'},{c:'entidade',l:'Entidade / instrutor'},{c:'carga_horaria',l:'Carga horária (h)',t:'num'},{c:'obs',l:'Observação',t:'area',w:2}],
+ antes:r=>{if(!r.validade){const t=trObj(r.treinamento_id);if(t.validade_meses)r.validade=dk(addMes0(r.data,t.validade_meses))}},
+ valida:r=>r.data>dk(T0)?'A data não pode ser futura.':r.validade&&r.validade<r.data?'Validade anterior à data.':null,
+ cols:[['Trabalhador',c=>esc(((LG.fs||[]).find(f=>f.id===c.funcionario_id)||{}).nome||'—')],['Treinamento',c=>esc(trCod(c.treinamento_id))],['Data',c=>fD(c.data)],['Validade',c=>vencPill(c.validade)],['Entidade',c=>esc(c.entidade||'—')]]});
+
+// ---------------------------------------------------------------- alertas na página inicial
+INI_LOAD.push(async o=>{if(!perm('sstg','ver'))return;const[ac,pr,oc]=await Promise.all([S.api.select('sst_acoes',{cols:'id,numero,descricao,prazo,status,responsavel_id',in:{status:['Aberta','Em andamento']}}).catch(()=>null),S.api.select('sst_programacao',{cols:'id,tipo,obra_id,data_prevista,responsavel_id',eq:{status:'Programada'},lte:{data_prevista:dk(addD(T0,-1))}}).catch(()=>null),S.api.select('sst_ocorrencias',{cols:'id,numero,tipo,obra_id,prazo,status,responsavel_id',in:{status:['Aberta','Em investigação','Em tratamento']}}).catch(()=>null)]);o.sg={ac,pr,oc}});
+INI_EXT.push((o,add)=>{const g=o.sg;if(!g)return;const coord=perm('sstg','aprovar');const meu=x=>coord||x.responsavel_id===S.user.id;
+ (g.ac||[]).filter(a=>sgVencido(a.prazo,a.status)&&meu(a)).forEach(a=>add('sst','bad',`Ação ${sgNum('PA',a.numero)} vencida em ${fD(a.prazo)}: ${String(a.descricao).slice(0,80)}`,'sstacoes'));
+ (g.pr||[]).filter(p=>meu(p)||perm('sstg','editar')).forEach(p=>add('sst','warn',`${p.tipo} de ${fD(p.data_prevista)} não registrado: ${obraNome(p.obra_id)}`,'sstprog'));
+ (g.oc||[]).filter(x=>sgVencido(x.prazo,x.status)&&meu(x)).forEach(x=>add('sst','bad',`${x.tipo} ${sgNum('OC',x.numero)} com correção vencida (${fD(x.prazo)})`,'sstocor'))});
+// ================================================================ SST · PAINEL DO SISTEMA DE GESTÃO (RL-SSMA-01)
+// Todos os indicadores são calculados a partir dos registros do portal. Não há campo de digitação de resultado.
+const SGP_METAS={i01:[100,'>=','%'],i02:[100,'>=','%'],i03:[100,'>=','%'],i04:[0,'<=',''],i06:[0,'<=',''],i07:[0,'<=',''],i09:[100,'>=','%'],i10:[95,'>=','%'],i11:[100,'>=','%'],i12:[100,'>=','%'],i13:[100,'>=','%'],i14:[100,'>=','%'],i15:[2,'>=','']};
+const SGP_BLOCOS=[['Conformidade legal',['i01','i02','i03','i04']],['Medição contínua',['i05','i06','i07','i08','i09','i10','i11']],['Melhoria contínua',['i12','i13','i14','i15']]];
+const SGP_NOME={i01:'Requisitos legais conformes',i02:'Trabalhadores com ASO válido',i03:'NRs obrigatórias em dia',i04:'Fiscalizações / autos de infração',i05:'HHT (horas-homem trabalhadas)',i06:'Acidentes com afastamento (CAF)',i07:'Taxa de frequência c/ afastamento',i08:'Sem afastamento · quase acidentes',i09:'Inspeções realizadas',i10:'DSS realizados',i11:'Cronograma de treinamentos',i12:'REC / desvios corrigidos no prazo',i13:'Ações concluídas no prazo',i14:'Investigações concluídas com ação',i15:'Auditorias internas no ano'};
+const SGP_FORM={i01:'Σ conformes ÷ Σ avaliados (conformes + parciais + não conformes) do último resultado Ius Natura de cada obra no período. Fonte: Requisitos legais (relatório anexado).',
+ i02:'Trabalhadores ativos na data final com ASO vigente ÷ ativos. Fonte: ASO do cadastro do funcionário e histórico de ASO.',
+ i03:'Ativos com todas as NRs exigidas pela função vigentes ÷ ativos. Fonte: matriz NR × função, turmas realizadas e certificados externos.',
+ i04:'Contagem de fiscalizações no período; meta aplicada aos autos de infração e interdições. Fonte: Fiscalizações (termo anexado).',
+ i05:'Σ horas trabalhadas do ponto do portal (pela obra do dia) + HHT manual de histórico/terceiros (proporcional ao período).',
+ i06:'Contagem de ocorrências "Acidente com afastamento" no período.',i07:'CAF × 1.000.000 ÷ HHT (NBR 14280).',
+ i08:'Contagem de acidentes sem afastamento e quase acidentes registrados.',
+ i09:'Inspeções realizadas (com checklist/foto) ÷ programadas com data no período até hoje, exceto canceladas com justificativa.',
+ i10:'DSS realizados (com lista de presença) ÷ programados com data no período até hoje, exceto cancelados com justificativa.',
+ i11:'Turmas realizadas ÷ turmas programadas com início no período até hoje, exceto canceladas.',
+ i12:'REC/desvios do período corrigidos (com evidência) até o prazo ÷ REC/desvios com prazo vencido ou já corrigidos.',
+ i13:'Ações com prazo no período concluídas (com evidência) até o prazo ÷ ações com prazo no período até hoje.',
+ i14:'Acidentes e quase acidentes do período com investigação concluída e ao menos uma ação ÷ total.',
+ i15:'Auditorias internas com relatório anexado no ano da data final.'};
+const sgpISO=d=>dk(d);const sgpD=s=>pdk(String(s).slice(0,10));
+const sgpMin=(a,b)=>a<b?a:b,sgpMax=(a,b)=>a>b?a:b;
+function sgpPer(){const t=S.params.pt||'ano';const y=T0.getFullYear(),m=T0.getMonth();let ini,fim,lbl;
+ if(t==='mes'){const r=S.params.pr||dk(T0).slice(0,7);ini=new Date(+r.slice(0,4),+r.slice(5,7)-1,1);fim=new Date(ini.getFullYear(),ini.getMonth()+1,0);lbl=mesLbl(r)}
+ else if(t==='tri'){const r=S.params.pr||(y+'-T'+(Math.floor(m/3)+1));const yy=+r.slice(0,4),q=+r.slice(-1);ini=new Date(yy,(q-1)*3,1);fim=new Date(yy,q*3,0);lbl=q+'º trimestre de '+yy}
+ else if(t==='pers'){ini=pdk(S.params.pi||dk(new Date(y,0,1)));fim=pdk(S.params.pf||dk(T0));if(fim<ini)fim=ini;lbl=fD(dk(ini))+' a '+fD(dk(fim))}
+ else{const r=+(S.params.pr||y);ini=new Date(r,0,1);fim=new Date(r,11,31);lbl='Ano de '+r}
+ const fc=fim>T0?new Date(T0):fim;return {t,ini,fim,fc:fc<ini?ini:fc,lbl}}
+function sgpMeses(P){const out=[];const e=new Date(P.fc.getFullYear(),P.fc.getMonth(),1);for(let i=11;i>=0;i--){const a=new Date(e.getFullYear(),e.getMonth()-i,1);const b=new Date(a.getFullYear(),a.getMonth()+1,0);out.push({ini:a,fim:b,fc:b>T0?new Date(T0):b,lbl:MESES[a.getMonth()]+'/'+String(a.getFullYear()).slice(2)})}return out}
+
+PAGES.sstpainel={async load(){const P=sgpPer();const M=sgpMeses(P);const L0=sgpMin(P.ini,M[0].ini),L1=P.fc;const q=(t,o)=>S.api.select(t,o||{}).catch(()=>null);
+  const b=await sstBase();
+  const [asos,cert,pt,hht,oc,pr,ac,au,rl,fi,mt]=await Promise.all([q('asos',{cols:'funcionario_id,data,tipo'}),q('sst_certificados'),perm('ponto','ver')||perm('sstg','ver')?q('ponto',{cols:'funcionario_id,data,ocorrencia,entrada1,saida1,entrada2,saida2,obra_id,obra2_id,minutos_obra2',gte:{data:dk(L0)},lte:{data:dk(L1)}}):null,
+   q('sst_hht'),q('sst_ocorrencias'),q('sst_programacao',{gte:{data_prevista:dk(new Date(L0.getFullYear()-1,0,1))}}),q('sst_acoes'),q('sst_auditorias'),q('sst_req_legais'),q('sst_fiscalizacoes'),q('sst_metas')]);
+  if(oc===null)return {sem:1};
+  // horas trabalhadas por dia e obra a partir do ponto
+  const hh=[];(pt||[]).forEach(r=>{const d=pdk(String(r.data).slice(0,10));try{const c=calcDia(r,d);horasObra(r,c).forEach(x=>hh.push({d:String(r.data).slice(0,10),o:x.obra,h:x.min/60}))}catch(e){}});
+  return {P,M,asos:asos||[],cert:cert||[],hh,ptOk:pt!==null,hht:hht||[],oc:oc||[],pr:pr||[],ac:ac||[],au:au||[],rl:rl||[],fi:fi||[],mt:mt||[],fs:b.fs||[],fa:b.fa||[]}},
+ html(){const d=D();if(d.sem)return '<h1>Painel de SST</h1><div class="note">Rode o ajuste 53 no Supabase para ativar o sistema de gestão de SST.</div>';
+  const o=S.params.po||'';const P=d.P;const R=sgpCalc(d,P,o);S._sgpR=R;const T=sgpTend(d,o);S._sgpT=T;const al=sgpAlertas(d,o);
+  const comMeta=Object.keys(R).filter(k=>R[k].st==='ok'||R[k].st==='bad');const ok=comMeta.filter(k=>R[k].st==='ok').length;const dsa=sgpDiasSemCAF(d,o);
+  const per=[['mes','Mês'],['tri','Trimestre'],['ano','Ano'],['pers','Personalizado']];const y=T0.getFullYear();
+  const refSel=P.t==='mes'?`<select data-sgp="pr">${MESES12().concat(MESES12().map(k=>{const a=new Date(+k.slice(0,4)-1,+k.slice(5)-1,1);return dk(a).slice(0,7)})).map(k=>`<option value="${k}" ${k===(S.params.pr||dk(T0).slice(0,7))?'selected':''}>${mesLbl(k)}</option>`).join('')}</select>`
+   :P.t==='tri'?`<select data-sgp="pr">${[y,y-1,y-2].flatMap(a=>[4,3,2,1].map(q=>a+'-T'+q)).filter(k=>new Date(+k.slice(0,4),(+k.slice(-1)-1)*3,1)<=T0).map(k=>`<option value="${k}" ${k===(S.params.pr||(y+'-T'+(Math.floor(T0.getMonth()/3)+1)))?'selected':''}>${k.slice(-1)}º tri/${k.slice(0,4)}</option>`).join('')}</select>`
+   :P.t==='pers'?`<input type="date" data-sgp="pi" value="${dk(P.ini)}" style="width:auto"> <input type="date" data-sgp="pf" value="${dk(P.fim)}" style="width:auto">`
+   :`<select data-sgp="pr">${[y,y-1,y-2,y-3].map(a=>`<option ${String(a)===String(S.params.pr||y)?'selected':''}>${a}</option>`).join('')}</select>`;
+  return `<div class="sgp-top"><div><h1>Painel do Sistema de Gestão de SST</h1><p class="sub" style="margin:0">Conformidade legal · medição contínua · melhoria contínua · ${esc(sgpMeta(d,'i01').rev)}</p></div>
+  <div class="sgp-bt">${perm('sstg','aprovar')?'<button class="btn sm" data-act="sgpMetas">Metas</button>':''}<button class="btn sm primary" data-act="sgpPdf">Gerar Painel PDF</button></div></div>
+  <div class="sgp-flt"><div class="sgp-seg">${per.map(([k,l])=>`<button class="${P.t===k?'on':''}" data-act="sgpT" data-t="${k}">${l}</button>`).join('')}</div>${refSel}
+   <select data-sgp="po"><option value="">Todas as obras (consolidado)</option>${obrasUser().filter(x=>x.nome!=='ESCRITÓRIO').map(x=>`<option value="${x.id}" ${x.id===o?'selected':''}>${esc(obLbl(x))}</option>`).join('')}</select><span class="small muted">${esc(P.lbl)}${P.fim>T0?' · até hoje':''}</span></div>
+  ${al.length?`<div class="sgp-al">${al.map(a=>`<button data-act="sgpAl" data-k="${a[0]}"><b>${a[1]}</b> ${esc(a[2])}</button>`).join('')}</div>`:''}
+  <div class="sgp-res"><div><b class="${ok===comMeta.length?'ok':'bad'}">${ok} de ${comMeta.length}</b><span>indicadores com meta atendem</span></div><div><b>${N(R.i05.v||0,0)}</b><span>HHT no período</span></div><div><b class="${R.i06.v?'bad':'ok'}">${R.i06.v||0}</b><span>acidentes com afastamento</span></div><div><b>${dsa.n}</b><span>${esc(dsa.t)}</span></div></div>
+  ${SGP_BLOCOS.map(([t,ks])=>`<div class="sgp-blk"><h3>${t}</h3><div class="sgp-kg">${ks.map(k=>sgpCard(k,R[k],T[k])).join('')}</div></div>`).join('')}
+  <p class="small muted mt">Os números são calculados a partir dos registros do portal (ASO, certificados, ponto, ocorrências, DSS, inspeções, ações, auditorias e relatórios do Ius Natura). Clique em um indicador para ver os registros que o compõem. Cinza = sem dados no período.${d.ptOk?'':' Sem acesso ao ponto: o HHT usa só os lançamentos manuais.'}</p>`}};
+function sgpMeta(d,k){const m=(d.mt||[]).find(x=>x.indicador===k);const f=SGP_METAS[k];return m?{v:+m.meta,c:m.comparador,u:m.unidade,rev:m.revisao_po}:f?{v:f[0],c:f[1],u:f[2],rev:'PO-SSMA-01 rev. 00'}:{v:null,c:null,u:'',rev:'PO-SSMA-01 rev. 00'}}
+function sgpSt(v,m){if(v==null||m.v==null)return v==null&&m.v!=null?'na':'info';return m.c==='>='?(v>=m.v-1e-9?'ok':'bad'):m.c==='<='?(v<=m.v+1e-9?'ok':'bad'):(Math.abs(v-m.v)<1e-9?'ok':'bad')}
+const sgpPct=(a,b)=>b?a/b*100:null;const sgpFmtP=v=>v==null?'—':N(v,v%1?1:0)+'%';
+// ---------- regras de cálculo
+function sgpAtivos(d,dt,o){const s=dk(dt);return d.fs.filter(f=>(!f.data_admissao||String(f.data_admissao).slice(0,10)<=s)&&!(f.data_desligamento&&String(f.data_desligamento).slice(0,10)<=s)&&!(f.status==='Desligado'&&!f.data_desligamento)&&(!o||f.obra_referencia_id===o))}
+function sgpAsoOk(d,f,dt){const s=dk(dt);if((d.asos||[]).some(a=>a.funcionario_id===f.id&&String(a.data).slice(0,10)<=s&&dk(addMes0(String(a.data).slice(0,10),12))>=s))return true;
+ const v=f.aso_vencimento&&String(f.aso_vencimento).slice(0,10);return !!(v&&v>=s&&dk(addMes0(v,-12))<=s)}
+function sgpNrOk(d,f,t,dt){const s=dk(dt);
+ if((SS.pa||[]).some(p=>{if(p.funcionario_id!==f.id||!p.aprovado)return false;const tu=(SS.tu||[]).find(x=>x.id===p.turma_id);if(!tu||tu.treinamento_id!==t.id||tu.status!=='Realizada')return false;const fimT=turmaFim(tu);if(!fimT||fimT>s)return false;const val=p.validade||(t.validade_meses?dk(addMes0(fimT,t.validade_meses)):null);return !val||String(val).slice(0,10)>=s}))return true;
+ if((d.cert||[]).some(c=>c.funcionario_id===f.id&&c.treinamento_id===t.id&&String(c.data).slice(0,10)<=s&&(!c.validade||String(c.validade).slice(0,10)>=s)))return true;
+ return (d.fa||[]).some(m=>{if(m.funcionario_id!==f.id)return false;const x=((m.etapas||{}).ext||{})['tr_'+t.id];return x&&x.data&&x.data<=s&&(!x.validade||x.validade>=s)})}
+function sgpHHT(d,P,o){const a=dk(P.ini),b=dk(P.fc);let pt=0,man=0;const por={};
+ d.hh.forEach(x=>{if(x.d>=a&&x.d<=b&&(!o||x.o===o)){pt+=x.h;por[x.o]=(por[x.o]||0)+x.h}});
+ d.hht.forEach(h=>{if(o&&h.obra_id!==o)return;const i=sgpMax(String(h.periodo_ini).slice(0,10),a),f=sgpMin(String(h.periodo_fim).slice(0,10),b);if(f<i)return;const tot=diasEntre(String(h.periodo_ini).slice(0,10),String(h.periodo_fim).slice(0,10))+1;const v=(+h.hht)*(diasEntre(i,f)+1)/tot;man+=v;const k=h.obra_id||'_emp';por[k]=(por[k]||0)+v});
+ return {v:pt+man,pt,man,por}}
+const sgpEm=(s,P)=>{const x=String(s||'').slice(0,10);return x&&x>=dk(P.ini)&&x<=dk(P.fc)};
+const sgpOb=(x,o)=>!o||x.obra_id===o;
+function sgpCalc(d,P,o,leve){const R={};const a=dk(P.ini),b=dk(P.fc);const M=k=>sgpMeta(d,k);
+ const put=(k,v,txt,sub,det)=>{R[k]={v,txt:txt!=null?txt:(v==null?'—':String(v)),sub:sub||'',st:sgpSt(v,M(k)),det:leve?null:det}};
+ // 1 requisitos legais: último resultado de cada obra no período
+ {const ult={};d.rl.filter(r=>sgpOb(r,o)&&String(r.competencia).slice(0,10)<=b&&String(r.competencia).slice(0,7)>=a.slice(0,7)).forEach(r=>{if(!ult[r.obra_id]||r.competencia>ult[r.obra_id].competencia)ult[r.obra_id]=r});
+  const L=Object.values(ult);const c=L.reduce((s,r)=>s+r.conformes,0),p=L.reduce((s,r)=>s+r.parciais,0),n=L.reduce((s,r)=>s+r.nao_conformes,0);const v=sgpPct(c,c+p+n);
+  put('i01',v,sgpFmtP(v),c+p+n?`${c} de ${c+p+n} · ${p} parciais · ${n} não conformes`:'sem resultado do Ius Natura no período',[['Obra','Mês','Conformes','Parciais','NC','%'],...L.map(r=>[obraNome(r.obra_id),mesLbl(String(r.competencia).slice(0,7)),r.conformes,r.parciais,r.nao_conformes,sgpFmtP(sgpPct(r.conformes,r.conformes+r.parciais+r.nao_conformes))])])}
+ // 2 e 3 trabalhadores na data final
+ {const A=sgpAtivos(d,P.fc,o);const sem=A.filter(f=>!sgpAsoOk(d,f,P.fc));const v=sgpPct(A.length-sem.length,A.length);
+  put('i02',v,sgpFmtP(v),A.length?`${A.length-sem.length} de ${A.length} em ${fD(b)}`:'sem trabalhadores ativos',[['Trabalhador','Função','Obra','ASO vence em'],...sem.map(f=>[f.nome,funcaoNome(f.funcao_id),obraNome(f.obra_referencia_id)||'—',f.aso_vencimento?fD(f.aso_vencimento):'sem ASO'])]);
+  const pend=[];const porNR={};A.forEach(f=>{const falt=sstReq(f.funcao_id).filter(t=>!sgpNrOk(d,f,t,P.fc));if(falt.length){pend.push([f.nome,funcaoNome(f.funcao_id),falt.map(t=>t.codigo).join(', ')]);falt.forEach(t=>porNR[t.codigo]=(porNR[t.codigo]||0)+1)}});
+  const v3=sgpPct(A.length-pend.length,A.length);const top=Object.entries(porNR).sort((x,y)=>y[1]-x[1]).slice(0,2).map(([k,n])=>k+': '+n).join(' · ');
+  put('i03',v3,sgpFmtP(v3),A.length?`${A.length-pend.length} de ${A.length}${top?' · pendentes '+top:''}`:'sem trabalhadores ativos',[['Trabalhador','Função','NRs pendentes ou vencidas'],...pend])}
+ // 4 fiscalizações
+ {const L=d.fi.filter(f=>sgpOb(f,o)&&sgpEm(f.data,P));const au=L.filter(f=>/Auto|Interdi/.test(f.tipo));put('i04',au.length,`${L.length} / ${au.length}`,`${L.length} fiscalização(ões) · ${au.length} auto(s)${au.length?' · '+BRL2(au.reduce((s,f)=>s+(+f.valor||0),0)):''}`,[['Data','Obra','Tipo','Nº','NR'],...L.map(f=>[fD(f.data),obraNome(f.obra_id),f.tipo,f.numero_auto||'—',f.nr_citada||'—'])])}
+ // 5 HHT, 6 CAF, 7 TF, 8 demais ocorrências
+ const H=sgpHHT(d,P,o);R.i05={v:H.v,txt:N(H.v,0)+' h',sub:H.v?`ponto ${N(H.pt?H.pt/H.v*100:0,0)}% · manual ${N(H.man?H.man/H.v*100:0,0)}%`:'sem horas no período',st:H.v?'info':'na',det:leve?null:[['Obra','HHT'],...Object.entries(H.por).sort((x,y)=>y[1]-x[1]).map(([k,v])=>[k==='_emp'?'Empresa (histórico)':obraNome(k),N(v,0)])]};
+ const OC=d.oc.filter(x=>x.status!=='Cancelada'&&sgpOb(x,o)&&sgpEm(x.data,P));const caf=OC.filter(x=>x.tipo==='Acidente com afastamento');
+ const ocDet=L=>[['Nº','Data','Tipo','Obra','Situação'],...L.map(x=>[sgNum('OC',x.numero),fD(x.data),x.tipo,obraNome(x.obra_id),x.status])];
+ put('i06',caf.length,String(caf.length),caf.length?caf.reduce((s,x)=>s+(+x.dias_afastamento||0),0)+' dia(s) de afastamento':'nenhum no período',ocDet(caf));
+ {const tf=H.v?caf.length*1e6/H.v:null;R.i07={v:tf,txt:tf==null?'—':N(tf,2),sub:H.v?`${caf.length} × 1.000.000 ÷ ${N(H.v,0)}`:'sem HHT no período',st:sgpSt(tf,M('i07')),det:null}}
+ {const sa=OC.filter(x=>x.tipo==='Acidente sem afastamento'),qa=OC.filter(x=>x.tipo==='Quase acidente');R.i08={v:sa.length+qa.length,txt:sa.length+' · '+qa.length,sub:'sem afastamento · quase acidentes',st:'info',det:leve?null:ocDet(sa.concat(qa))}}
+ // 9 e 10 programação
+ const prog=(tp,k)=>{const L=d.pr.filter(p=>p.tipo===tp&&sgpOb(p,o)&&sgpEm(p.data_prevista,P)&&p.status!=='Cancelada');const r=L.filter(p=>p.status==='Realizada');const v=sgpPct(r.length,L.length);
+  put(k,v,sgpFmtP(v),L.length?`${r.length} de ${L.length} programados`:'nada programado no período',[['Data','Obra','Tema','Situação'],...L.filter(p=>p.status!=='Realizada').map(p=>[fD(p.data_prevista),obraNome(p.obra_id),p.tema||'—',p.status==='Programada'?'não registrado':p.status+(p.justificativa?' · '+p.justificativa:'')])])};
+ prog('Inspeção','i09');prog('DSS','i10');
+ // 11 treinamentos
+ {const L=(SS.tu||[]).filter(t=>t.status!=='Cancelada'&&(!o||t.obra_id===o)&&sgpEm(turmaIni(t),P));const r=L.filter(t=>t.status==='Realizada');const v=sgpPct(r.length,L.length);
+  put('i11',v,sgpFmtP(v),L.length?`${r.length} de ${L.length} turmas`:'nenhuma turma no período',[['Turma','Treinamento','Início','Situação'],...L.filter(t=>t.status!=='Realizada').map(t=>[String(t.numero||''),trCod(t.treinamento_id),fD(turmaIni(t)),t.status])])}
+ // 12 REC e desvios
+ {const L=d.oc.filter(x=>/REC|Desvio/.test(x.tipo)&&x.status!=='Cancelada'&&sgpOb(x,o)&&sgpEm(x.data,P));const cor=L.filter(x=>x.status==='Concluída'&&String(x.concluida_em||'').slice(0,10)<=b);
+  const due=L.filter(x=>cor.includes(x)||(x.prazo&&String(x.prazo).slice(0,10)<=b));const noPrazo=due.filter(x=>cor.includes(x)&&(!x.prazo||String(x.concluida_em).slice(0,10)<=String(x.prazo).slice(0,10)));const v=sgpPct(noPrazo.length,due.length);
+  put('i12',v,sgpFmtP(v),`${L.length} registrados · ${cor.length} corrigidos`,[['Nº','Data','Obra','Prazo','Situação'],...L.filter(x=>!noPrazo.includes(x)).map(x=>[sgNum('OC',x.numero),fD(x.data),obraNome(x.obra_id),x.prazo?fD(x.prazo):'—',x.status==='Concluída'?'corrigido fora do prazo':x.status])])}
+ // 13 plano de ação
+ {const L=d.ac.filter(x=>x.status!=='Cancelada'&&(!o||x.obra_id===o));const ab=L.filter(x=>sgpEm(x.criado_em,P));const co=L.filter(x=>x.status==='Concluída'&&sgpEm(x.concluida_em,P));
+  const ven=L.filter(x=>String(x.prazo).slice(0,10)<b&&!(x.status==='Concluída'&&String(x.concluida_em||'').slice(0,10)<=b));const due=L.filter(x=>sgpEm(x.prazo,P));const ok=due.filter(x=>x.status==='Concluída'&&String(x.concluida_em||'').slice(0,10)<=String(x.prazo).slice(0,10));const v=sgpPct(ok.length,due.length);
+  put('i13',v,sgpFmtP(v),`${ab.length} abertas · ${co.length} concluídas · ${ven.length} vencidas`,[['Nº','Origem','Ação','Responsável','Prazo','Situação'],...ven.concat(due.filter(x=>!ok.includes(x)&&!ven.includes(x))).map(x=>[sgNum('PA',x.numero),x.origem,String(x.descricao).slice(0,70),sgUsr(x.responsavel_id)||'—',fD(x.prazo),x.status==='Concluída'?'concluída fora do prazo':'vencida'])]);R.i13.extra={ab:ab.length,co:co.length,ven:ven.length,venL:ven}}
+ // 14 investigações
+ {const L=OC.filter(x=>sgInvNec(x.tipo));const ok=L.filter(x=>x.inv_concluida_em&&String(x.inv_concluida_em).slice(0,10)<=b&&d.ac.some(a=>a.ocorrencia_id===x.id&&a.status!=='Cancelada'));const v=sgpPct(ok.length,L.length);
+  put('i14',v,sgpFmtP(v),L.length?`${ok.length} de ${L.length}`:'nenhum acidente ou quase acidente',[['Nº','Data','Tipo','Investigação','Ações'],...L.filter(x=>!ok.includes(x)).map(x=>[sgNum('OC',x.numero),fD(x.data),x.tipo,x.inv_concluida_em?'concluída':'pendente',String(d.ac.filter(a=>a.ocorrencia_id===x.id).length)])])}
+ // 15 auditorias no ano da data final
+ {const yy=b.slice(0,4);const L=d.au.filter(x=>x.arquivo_path&&String(x.data).slice(0,4)===yy&&String(x.data).slice(0,10)<=b&&(!o||!x.obra_id||x.obra_id===o));
+  put('i15',L.length,String(L.length),L.length?L.map(x=>fD(x.data).slice(0,5)).join(' · ')+' de '+yy:'nenhuma em '+yy,[['Data','Escopo','Auditor','NC'],...L.map(x=>[fD(x.data),String(x.escopo).slice(0,60),x.auditor,String(x.n_nc||0)])])}
+ return R}
+function sgpTend(d,o){const T={};Object.keys(SGP_NOME).forEach(k=>T[k]=[]);d.M.forEach(m=>{const R=sgpCalc(d,m,o,true);Object.keys(T).forEach(k=>T[k].push(R[k]?R[k].v:null))});T._lbl=d.M.map(m=>m.lbl);return T}
+function sgpDiasSemCAF(d,o){const L=d.oc.filter(x=>x.tipo==='Acidente com afastamento'&&x.status!=='Cancelada'&&sgpOb(x,o)).map(x=>String(x.data).slice(0,10)).sort();
+ if(L.length){const u=L[L.length-1];return {n:diasEntre(u,dk(T0)),t:'dias sem acidente com afastamento (último em '+fD(u)+')'}}
+ const ini=[...d.hht.map(h=>String(h.periodo_ini).slice(0,10)),...d.oc.map(x=>String(x.data).slice(0,10))].sort()[0];return ini?{n:diasEntre(ini,dk(T0)),t:'dias sem acidente com afastamento (desde '+fD(ini)+')'}:{n:'—',t:'dias sem acidente com afastamento'}}
+function sgpAlertas(d,o){const A=[];const s=dk(T0),s30=dk(addD(T0,30));const at=sgpAtivos(d,T0,o);
+ const aso=at.filter(f=>f.aso_vencimento&&String(f.aso_vencimento).slice(0,10)<=s30);if(aso.length)A.push(['aso',aso.length,'ASO vencido ou vencendo em 30 dias']);
+ let nr=0;at.forEach(f=>{if(sstReq(f.funcao_id).some(t=>sgpNrOk(d,f,t,T0)&&!sgpNrOk(d,f,t,addD(T0,30))||!sgpNrOk(d,f,t,T0)))nr++});if(nr)A.push(['nr',nr,'trabalhador(es) com NR vencida ou vencendo em 30 dias']);
+ const av=d.ac.filter(x=>(!o||x.obra_id===o)&&sgVencido(x.prazo,x.status));if(av.length)A.push(['ac',av.length,'ação(ões) vencida(s)']);
+ const pr=d.pr.filter(p=>sgpOb(p,o)&&p.status==='Programada'&&String(p.data_prevista).slice(0,10)<s);if(pr.length)A.push(['pr',pr.length,'DSS/inspeção programado e não registrado']);
+ const oc=d.oc.filter(x=>sgpOb(x,o)&&sgVencido(x.prazo,x.status));if(oc.length)A.push(['oc',oc.length,'REC/desvio com correção vencida']);return A}
+// ---------- cartão e mini gráfico
+function sgpSpark(v,cor,w,h){w=w||220;h=h||34;const pts=v.map((x,i)=>x==null?null:[i,x]).filter(Boolean);if(!pts.length)return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}"><line x1="0" y1="${h-4}" x2="${w}" y2="${h-4}" stroke="#c3cad3" stroke-dasharray="3 3"/></svg>`;
+ const ys=pts.map(p=>p[1]);let mx=Math.max(...ys),mn=Math.min(...ys);if(mx===mn){mx+=1;mn-=1}const X=i=>(i*(w-6)/(v.length-1)+3).toFixed(1),Y=y=>(h-4-(y-mn)/(mx-mn)*(h-10)).toFixed(1);
+ let path='',pen=false;v.forEach((x,i)=>{if(x==null){pen=false;return}path+=(pen?'L':'M')+X(i)+','+Y(x);pen=true});const l=pts[pts.length-1];
+ return `<svg width="100%" height="${h}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" role="img" aria-label="tendência"><path d="${path}" fill="none" stroke="${cor}" stroke-width="2" vector-effect="non-scaling-stroke"/><circle cx="${X(l[0])}" cy="${Y(l[1])}" r="3" fill="${cor}"/></svg>`}
+const SGP_COR={ok:'#1d7f46',bad:'#bf3329',na:'#8a94a0',info:'#0f5f95'};const SGP_ST={ok:'ATENDE',bad:'NÃO ATENDE',na:'SEM DADOS',info:'MEDIÇÃO'};
+function sgpCard(k,r,t){const m=sgpMeta(D(),k);const mt=m.v==null?'':'meta '+(m.c==='>='?(m.u==='%'?'':'≥ '):m.c==='<='?(m.v===0?'':'≤ '):'')+N(m.v,0)+(m.u||'');
+ return `<button class="sgp-k ${r.st}" data-act="sgpDet" data-k="${k}"><span class="sgp-st ${r.st}">${SGP_ST[r.st]}</span><span class="sgp-kt">${k.slice(1).replace(/^0/,'')}. ${SGP_NOME[k]}</span><span class="sgp-kv">${r.txt}</span><span class="sgp-km">${mt?mt+' · ':''}${esc(r.sub)}</span>${sgpSpark(t,SGP_COR[r.st])}<span class="sgp-kl"><span>${t._lbl?'':''}${S._sgpT._lbl[0]}</span><span>tendência 12 meses</span><span>${S._sgpT._lbl[11]}</span></span></button>`}
+// ---------- filtros e ações
+FIELD.push(ev=>{const t=ev.target;if(!t.dataset||!t.dataset.sgp)return false;if(ev.type!=='change')return true;S.params[t.dataset.sgp]=t.value;reload();return true});
+Object.assign(ACT,{
+ sgpT:t=>{S.params.pt=t.dataset.t;delete S.params.pr;reload()},
+ sgpDet:t=>{const k=t.dataset.k;const r=S._sgpR[k];const det=r.det;openModal(`<h2>${k.slice(1).replace(/^0/,'')}. ${SGP_NOME[k]}</h2><p class="small muted" style="margin-top:-6px">${esc(D().P.lbl)} · ${esc(S.params.po?obraNome(S.params.po):'consolidado')}</p>
+  <div class="sgp-res" style="grid-template-columns:repeat(3,1fr)"><div><b class="${r.st}">${r.txt}</b><span>${esc(r.sub)}</span></div><div><b>${(()=>{const m=sgpMeta(D(),k);return m.v==null?'—':(m.c==='<='&&m.v!==0?'≤ ':m.c==='>='&&m.u!=='%'?'≥ ':'')+N(m.v,0)+(m.u||'')})()}</b><span>meta</span></div><div><b class="${r.st}">${SGP_ST[r.st]}</b><span>status</span></div></div>
+  <p class="small"><b>Como é calculado:</b> ${esc(SGP_FORM[k])}</p>
+  <div class="tablewrap" style="max-height:50vh;overflow:auto">${det&&det.length>1?`<table><thead><tr>${det[0].map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${det.slice(1,301).map(l=>`<tr>${l.map(c=>`<td>${esc(String(c))}</td>`).join('')}</tr>`).join('')}</tbody></table>${det.length>301?`<p class="small muted">+ ${det.length-301} linhas</p>`:''}`:'<p class="muted">Nenhuma pendência para listar.</p>'}</div>
+  <div class="modal-actions">${sgpRota[k]?`<button class="btn" data-act="go" data-r="${sgpRota[k]}">Abrir registros</button>`:''}<button class="btn primary" data-act="close">Fechar</button></div>`,true)},
+ sgpAl:t=>{const k=t.dataset.k;const m={aso:'i02',nr:'i03',ac:'i13',pr:'i10',oc:'i12'}[k];if(k==='ac')return go('sstacoes',{ls:'Vencidas'});if(k==='pr')return go('sstprog');if(k==='oc')return go('sstocor',{lm:'todos'});if(k==='aso')return go('colab');ACT.sgpDet({dataset:{k:m}})},
+ sgpMetas:()=>{const d=D();openModal(`<h2>Metas do painel</h2><p class="small muted" style="margin-top:-6px">Definidas na PO-SSMA-01 §7. Alterações ficam registradas na auditoria.</p><div class="tablewrap"><table><thead><tr><th>Indicador</th><th>Comparação</th><th>Meta</th></tr></thead><tbody>${(d.mt||[]).slice().sort((a,b)=>a.ordem-b.ordem).map(m=>`<tr><td>${esc(m.nome)}</td><td><select data-mtc="${m.indicador}" style="width:auto">${['>=','<=','='].map(c=>`<option ${c===m.comparador?'selected':''}>${c}</option>`).join('')}</select></td><td><input data-mtv="${m.indicador}" value="${N(+m.meta,0)}" inputmode="decimal" style="width:90px"> ${esc(m.unidade)}</td></tr>`).join('')}</tbody></table></div>
+  <label>Revisão da política</label><input id="mtRev" value="${esc(((d.mt||[])[0]||{}).revisao_po||'PO-SSMA-01 rev. 00 · 05/12/2026')}"><div id="err" class="err"></div><div class="modal-actions"><button class="btn" data-act="close">Cancelar</button><button class="btn primary" data-act="sgpMetasOk">Salvar metas</button></div>`,true)},
+ sgpMetasOk:async()=>{const rev=$('#mtRev').value.trim();for(const m of D().mt){const v=numBR($('[data-mtv="'+m.indicador+'"]').value),c=$('[data-mtc="'+m.indicador+'"]').value;if(v==null){$('#err').textContent='Meta inválida em '+m.nome;return}if(v!==+m.meta||c!==m.comparador||rev!==m.revisao_po)await S.api.update('sst_metas',{indicador:m.indicador},{meta:v,comparador:c,revisao_po:rev,alterado_por:S.user.id,alterado_em:new Date().toISOString()})}
+  await evento('Alterou metas do painel de SST',rev);closeModal();toast('Metas salvas.');reload()},
+ sgpPdf:()=>{const d=D();evento('Gerou painel SST (RL-SSMA-01)',d.P.lbl+' · '+(S.params.po?obraNome(S.params.po):'consolidado'));docPrint(sgpPdfHTML(d,S.params.po||''))}});
+const sgpRota={i01:'sstleg',i02:'colab',i03:'sstcert',i04:'sstfisc',i05:'ssthht',i06:'sstocor',i08:'sstocor',i09:'sstprog',i10:'sstprog',i11:'sstturmas',i12:'sstocor',i13:'sstacoes',i14:'sstocor',i15:'sstaud'};
+
+// ---------------------------------------------------------------- PDF · RL-SSMA-01 no padrão documental Avante (Arial, cabeçalho cinza #D9D9D9, borda #808080)
+function sgpPdfHTML(d,o){const R=S._sgpR,T=S._sgpT,P=d.P;const NP=4;const em=new Date();
+ const css=`<style>@page{size:A4;margin:12mm}#printArea .rl{font-family:Arial,Helvetica,sans-serif;font-size:8.5pt;line-height:1.3;color:#000}#printArea .rl-pg{page-break-after:always;break-after:page}#printArea .rl-pg:last-child{page-break-after:auto;break-after:auto}
+ #printArea .rl table{width:100%;border-collapse:collapse;margin:0 0 6pt}#printArea .rl th,#printArea .rl td{border:1px solid #808080;padding:2.5pt 4pt;text-align:left;vertical-align:middle;font-size:8pt}#printArea .rl th{background:#D9D9D9;font-weight:bold}
+ #printArea .rl .hd td{font-size:7.5pt;padding:3pt 4pt}#printArea .rl .hd .lg{width:20%;text-align:center}#printArea .rl .hd .lg img{height:26pt}#printArea .rl .tt{text-align:center;font-weight:bold;font-size:10.5pt;background:#D9D9D9}
+ #printArea .rl h4{font-size:9.5pt;margin:8pt 0 3pt}#printArea .rl .ok{color:#1d7f46;font-weight:bold}#printArea .rl .bad{color:#bf3329;font-weight:bold}#printArea .rl .na,#printArea .rl .info{color:#555;font-weight:bold}#printArea .rl .num{text-align:right}#printArea .rl .c{text-align:center}
+ #printArea .rl .ft{margin-top:6pt;font-size:7pt;color:#333;display:flex;justify-content:space-between;border-top:1px solid #808080;padding-top:2pt}#printArea .rl .sp{width:118pt}#printArea .rl svg{display:block}</style>`;
+ const hd=n=>`<table class="hd"><tr><td class="lg" rowspan="2"><img src="logo.png" alt="Avante"></td><td><b>Tipo:</b> RELATÓRIO</td><td><b>Setor:</b> SSMA</td><td><b>Código:</b> RL-SSMA-01</td><td><b>Revisão:</b> 01</td><td><b>Página:</b> ${n} de ${NP}</td></tr><tr><td colspan="3"><b>Título:</b> PAINEL DO SISTEMA DE GESTÃO DE SST</td><td colspan="2"><b>Data da revisão:</b> ${fD(dk(em))}</td></tr></table>`;
+ const ft=`<div class="ft"><span>Emitido em ${fDT(em.toISOString())} por ${esc(S.user.nome)}</span><span>Indicadores calculados automaticamente pelo Portal Avante a partir dos registros com evidência</span></div>`;
+ const metaTxt=k=>{const m=sgpMeta(d,k);return m.v==null?'—':(m.c==='<='&&m.v!==0?'≤ ':m.c==='>='&&m.u!=='%'?'≥ ':'')+N(m.v,0)+(m.u||'')};
+ const linha=k=>{const r=R[k];return `<tr><td>${k.slice(1).replace(/^0/,'')}. ${SGP_NOME[k]}<div style="font-size:7pt;color:#444">${esc(r.sub)}</div></td><td class="num"><b>${r.txt}</b></td><td class="c">${metaTxt(k)}</td><td class="c ${r.st}">${SGP_ST[r.st]}</td><td class="sp">${sgpSpark(T[k],SGP_COR[r.st],150,26)}</td></tr>`};
+ const tab=ks=>`<table><tr><th>Indicador</th><th style="width:62pt">Valor</th><th style="width:44pt">Meta</th><th style="width:58pt">Status</th><th class="sp">Tendência 12 meses (${T._lbl[0]} a ${T._lbl[11]})</th></tr>${ks.map(linha).join('')}</table>`;
+ const comMeta=Object.keys(R).filter(k=>R[k].st==='ok'||R[k].st==='bad');const ok=comMeta.filter(k=>R[k].st==='ok').length;const dsa=sgpDiasSemCAF(d,o);
+ // gráfico HHT × TF mensal
+ const hm=d.M.map(m=>sgpHHT(d,m,o).v);const mxH=Math.max(1,...hm);const W=480,Hh=90;const bw=W/12;
+ const bars=`<svg width="100%" height="${Hh+16}" viewBox="0 0 ${W} ${Hh+16}">${hm.map((v,i)=>`<rect x="${(i*bw+4).toFixed(1)}" y="${(Hh-v/mxH*(Hh-12)).toFixed(1)}" width="${(bw-8).toFixed(1)}" height="${(v/mxH*(Hh-12)).toFixed(1)}" fill="#0f5f95"/><text x="${(i*bw+bw/2).toFixed(1)}" y="${Hh+11}" font-size="8" text-anchor="middle" font-family="Arial">${T._lbl[i]}</text><text x="${(i*bw+bw/2).toFixed(1)}" y="${(Hh-v/mxH*(Hh-12)-2).toFixed(1)}" font-size="7" text-anchor="middle" font-family="Arial">${v?N(v/1000,1)+'k':''}</text>`).join('')}</svg>`;
+ const H=sgpHHT(d,P,o);const caf=d.oc.filter(x=>x.tipo==='Acidente com afastamento'&&x.status!=='Cancelada'&&sgpEm(x.data,P));
+ const porObra=Object.entries(H.por).sort((a,b)=>b[1]-a[1]).slice(0,8).map(([k,v])=>{const c=caf.filter(x=>x.obra_id===k).length;return `<tr><td>${esc(k==='_emp'?'Empresa (histórico)':obraNome(k))}</td><td class="num">${N(v,0)}</td><td class="num">${c}</td><td class="num">${v?N(c*1e6/v,2):'—'}</td></tr>`}).join('');
+ const ex=R.i13.extra||{};const venc=(ex.venL||[]).slice(0,10);
+ const pg=(n,h)=>`<div class="rl-pg">${hd(n)}${h}${ft}</div>`;
+ return css+`<div class="rl">`+
+ pg(1,`<h4>Identificação</h4><table><tr><th style="width:28%">Período</th><td>${esc(P.lbl)} (${fD(dk(P.ini))} a ${fD(dk(P.fc))})</td></tr><tr><th>Obra / contrato</th><td>${esc(o?obraNome(o):'Consolidado da empresa (todas as obras)')}</td></tr><tr><th>Referências</th><td>PO-SSMA-01 Política de SST (${esc(sgpMeta(d,'i01').rev)}) · IT-SSMA-05 PGSSO</td></tr><tr><th>Empresa</th><td>${esc((S.ref.empresa||{}).razao_social||'Avante Engenharia')}${(S.ref.empresa||{}).cnpj?' · CNPJ '+esc(S.ref.empresa.cnpj):''}</td></tr></table>
+  <h4>Resumo</h4><table><tr><th>Indicadores que atendem a meta</th><th>HHT no período</th><th>Acidentes com afastamento</th><th>Taxa de frequência</th><th>Dias sem acidente c/ afastamento</th></tr><tr><td class="c ${ok===comMeta.length?'ok':'bad'}">${ok} de ${comMeta.length}</td><td class="c">${N(R.i05.v||0,0)}</td><td class="c">${R.i06.v||0}</td><td class="c">${R.i07.txt}</td><td class="c">${dsa.n}</td></tr></table>
+  <h4>Bloco 1 · Conformidade legal</h4>${tab(SGP_BLOCOS[0][1])}`)+
+ pg(2,`<h4>Bloco 2 · Medição contínua</h4>${tab(SGP_BLOCOS[1][1])}<h4>HHT mensal · últimos 12 meses</h4>${bars}<h4>HHT, acidentes com afastamento e taxa de frequência por obra</h4><table><tr><th>Obra</th><th class="num">HHT</th><th class="num">CAF</th><th class="num">TF</th></tr>${porObra||'<tr><td colspan="4">Sem horas no período.</td></tr>'}</table>`)+
+ pg(3,`<h4>Bloco 3 · Melhoria contínua</h4>${tab(SGP_BLOCOS[2][1])}<h4>Plano de ação no período</h4><table><tr><th>Abertas</th><th>Concluídas</th><th>Vencidas</th><th>Concluídas no prazo</th></tr><tr><td class="c">${ex.ab||0}</td><td class="c">${ex.co||0}</td><td class="c ${ex.ven?'bad':'ok'}">${ex.ven||0}</td><td class="c ${R.i13.st}">${R.i13.txt}</td></tr></table>
+  <h4>Ações vencidas</h4><table><tr><th>Nº</th><th>Origem</th><th>Ação</th><th>Responsável</th><th>Prazo</th></tr>${venc.map(x=>`<tr><td>${sgNum('PA',x.numero)}</td><td>${esc(x.origem)}</td><td>${esc(String(x.descricao).slice(0,90))}</td><td>${esc(sgUsr(x.responsavel_id)||'—')}</td><td>${fD(x.prazo)}</td></tr>`).join('')||'<tr><td colspan="5">Nenhuma ação vencida.</td></tr>'}${(ex.venL||[]).length>10?`<tr><td colspan="5">+ ${(ex.venL||[]).length-10} ação(ões)</td></tr>`:''}</table>`)+
+ pg(4,`<h4>Metodologia de cálculo</h4><table><tr><th style="width:30%">Indicador</th><th>Fórmula e fonte</th></tr>${Object.keys(SGP_FORM).map(k=>`<tr><td>${k.slice(1).replace(/^0/,'')}. ${SGP_NOME[k]}</td><td style="font-size:7pt">${esc(SGP_FORM[k])}</td></tr>`).join('')}</table>
+  <p style="font-size:7.5pt">Status: ATENDE = resultado dentro da meta · NÃO ATENDE = fora da meta · SEM DADOS = não houve registros no período · MEDIÇÃO = indicador sem meta (acompanhamento). Os registros que compõem cada indicador e as evidências (ASO, certificados, listas de presença, relatórios e fotos) estão disponíveis para verificação no Portal Avante.</p>
+  <table style="margin-top:14pt"><tr><td style="width:50%;height:64pt;vertical-align:bottom;text-align:center">${S.user.assinatura?`<img src="${S.user.assinatura}" style="max-height:44pt;max-width:180pt"><br>`:''}<b>${esc(S.user.nome)}</b><br>${esc(S.perfil.nome||'')}<br>${S.user.assinatura?'Assinado eletronicamente em '+fDT(em.toISOString()):'Assinatura'}</td><td style="vertical-align:bottom;text-align:center">Data de emissão: ${fD(dk(em))}</td></tr></table>`)+`</div>`}
 iniciar();
