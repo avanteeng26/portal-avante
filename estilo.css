@@ -650,3 +650,11 @@ tr.vg-cur td{background:var(--accent-soft)}
 .ad-ar{display:grid;grid-template-columns:1fr 70px 80px 36px;gap:6px;margin-bottom:6px}
 .ad-dia{display:flex;flex-direction:column;gap:6px;margin-top:10px;max-height:55vh;overflow:auto}.ad-di{display:flex;gap:10px;align-items:center;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0;color:var(--text);cursor:pointer}
 .ad-di input{width:22px;height:22px;margin:0;flex:none}.ad-di small{display:block;color:var(--muted)}.ad-di.over{border-left:4px solid var(--bad)}.ad-di.hoje{border-left:4px solid var(--accent)}.ad-di:has(input:checked){background:var(--ok-soft)}
+/* menu lateral · caixa suspensa por setor (83) */
+.fly{display:none;position:fixed;z-index:60;min-width:230px;max-width:300px;max-height:calc(100vh - 72px);overflow-y:auto;background:#0d4f84;border-radius:0 10px 10px 0;box-shadow:6px 8px 24px rgba(0,0,0,.25);padding:6px 0}
+.fly-h{padding:10px 18px 8px;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.65);border-bottom:1px solid rgba(255,255,255,.14);margin-bottom:4px}
+.fly-g{padding:10px 18px 4px;font-size:11px;font-weight:600;color:rgba(255,255,255,.6)}
+.fly-i{display:block;padding:10px 18px;color:#fff;text-decoration:none;font-size:14px;cursor:pointer;line-height:1.3}
+.fly-i:hover,.fly-i:focus{background:rgba(255,255,255,.14);outline:none}.fly-i.cur{background:rgba(255,255,255,.2);box-shadow:inset 3px 0 0 #fff;font-weight:600}
+.fly-i.fly-s{padding-left:30px}
+.snav.fly-on{background:rgba(255,255,255,.18);color:#fff}

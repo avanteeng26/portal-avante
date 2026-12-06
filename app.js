@@ -1,4 +1,4 @@
-'use strict';const APP_VERSAO='20261206102541';
+'use strict';const APP_VERSAO='20261206163232';
 'use strict';
 // =====================================================================
 //  PORTAL AVANTE · versão 1 (fase RH) · HTML + JavaScript + Supabase
@@ -7920,4 +7920,26 @@ async function adGravarCron(orc,tasks,R,pref){pref=pref||'';const T=tasks.slice(
  pg.html=function(){const h=H0.apply(this,arguments);const d=D();const L=(d.crSt||[]).filter(s=>s.orcamento_id&&obrasUser().some(o=>o.id===s.obra_id));if(!L.length)return h;
   return h+`<h2 class="mt" style="font-size:16px">Avanço físico (cronograma × realizado)</h2><div class="card tablewrap"><table><thead><tr><th>Obra</th><th style="width:30%">Realizado × previsto hoje</th><th class="num">Desvio</th><th class="num">Atividades atrasadas</th><th></th></tr></thead><tbody>
   ${L.map(s=>{const dv=(+s.realizado||0)-(+s.previsto||0);return `<tr style="cursor:pointer" data-act="go" data-r="obraplano" data-p='{"obra":"${s.obra_id}"}'><td><b>${esc(obLbl(obraObj(s.obra_id)))}</b></td><td><div class="ad-bar"><div class="ad-bar-p" style="width:${Math.min(100,+s.previsto||0).toFixed(1)}%"></div><div class="ad-bar-r" style="width:${Math.min(100,+s.realizado||0).toFixed(1)}%"></div></div><span class="small">${N(+s.realizado||0,1)}% realizado · ${N(+s.previsto||0,1)}% previsto</span></td><td class="num" style="color:${dv<-0.5?'var(--bad)':'var(--ok)'}"><b>${dv>0?'+':''}${N(dv,1)} p.p.</b></td><td class="num">${s.atrasadas?`<b style="color:var(--bad)">${s.atrasadas}</b>`:0}</td><td class="small muted">acompanhamento ›</td></tr>`}).join('')}</tbody></table></div>`}})();
+// ================================================================ MENU LATERAL: CAIXA SUSPENSA AO PASSAR O MOUSE (como no Mais Controle)
+// O ícone do setor não troca a tela: ao passar o mouse (ou tocar) abre a lista de telas do setor ao lado do menu.
+const FLY={t:null,s:null};
+function flyHTML(s){const cur=PARENT[S.route]||S.route;const li=(i,sb)=>can(i.id)?`<a class="fly-i${sb===true?' fly-s':''}${i.id===cur?' cur':''}" data-act="flyGo" data-r="${i.id}">${esc(i.t)}</a>`:'';
+ const body=s.items.map(i=>i.sub?(i.sub.some(x=>can(x.id))?`<div class="fly-g">${esc(i.t)}</div>${i.sub.map(x=>li(x,true)).join('')}`:''):li(i)).join('');
+ return `<div class="fly-h">${esc(s.t)}</div>${body}`}
+function flyAbrir(el){const s=SECTORS.find(x=>x.id===el.dataset.s);if(!s)return;clearTimeout(FLY.t);let f=document.getElementById('flyMenu');
+ if(!f){f=document.createElement('nav');f.id='flyMenu';f.className='fly';f.setAttribute('aria-label','Telas do setor');f.addEventListener('mouseenter',()=>clearTimeout(FLY.t));f.addEventListener('mouseleave',()=>flyFechar(250));document.body.appendChild(f)}
+ if(FLY.s!==s.id){f.innerHTML=flyHTML(s);FLY.s=s.id}document.querySelectorAll('.snav.fly-on').forEach(x=>x.classList.remove('fly-on'));el.classList.add('fly-on');
+ const r=el.getBoundingClientRect(),side=document.getElementById('side').getBoundingClientRect();f.style.left=Math.round(side.right)+'px';f.style.display='block';
+ const h=f.offsetHeight,top=Math.max(64,Math.min(r.top,window.innerHeight-h-8));f.style.top=Math.round(top)+'px'}
+function flyFechar(ms){clearTimeout(FLY.t);FLY.t=setTimeout(()=>{const f=document.getElementById('flyMenu');if(f)f.style.display='none';FLY.s=null;document.querySelectorAll('.snav.fly-on').forEach(x=>x.classList.remove('fly-on'))},ms||0)}
+document.addEventListener('mouseover',ev=>{const el=ev.target.closest&&ev.target.closest('#side .snav[data-s]');if(el&&matchMedia('(hover:hover)').matches)flyAbrir(el)});
+document.addEventListener('mouseout',ev=>{const el=ev.target.closest&&ev.target.closest('#side .snav[data-s]');if(el&&!(ev.relatedTarget&&(ev.relatedTarget.closest('#flyMenu')||el.contains(ev.relatedTarget))))flyFechar(250)});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape')flyFechar(0)});
+window.addEventListener('scroll',()=>flyFechar(0),{passive:true});window.addEventListener('resize',()=>flyFechar(0));
+// clique no ícone do setor: abre/fecha a caixa (toque no celular), sem sair da tela atual
+ACT.sec=t=>{if(!t.closest('#side')){const el=document.querySelector(`#side .snav[data-s="${t.dataset.s}"]`);if(el)flyAbrir(el);return}const f=document.getElementById('flyMenu');if(f&&f.style.display==='block'&&FLY.s===t.dataset.s&&!matchMedia('(hover:hover)').matches)flyFechar(0);else flyAbrir(t)};
+ACT.flyGo=t=>{flyFechar(0);const s=$('#side');if(s)s.classList.remove('open');go(t.dataset.r)};
+document.addEventListener('click',ev=>{if(!ev.target.closest('#flyMenu')&&!ev.target.closest('#side .snav[data-s]'))flyFechar(0)},true);
+// a visão intermediária do setor não abre mais no centro: quem chegar nela (link antigo, histórico) vai para o Início com a caixa do setor aberta
+(function(){const _g=go;go=async function(r,params){if(r==='setor'){const sid=(params||{}).s;await _g.call(this,'inicio',null);setTimeout(()=>{const el=sid&&document.querySelector(`#side .snav[data-s="${sid}"]`);if(el)flyAbrir(el)},50);return}return _g.apply(this,arguments)}})();
 iniciar();
