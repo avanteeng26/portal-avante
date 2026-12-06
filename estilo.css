@@ -660,3 +660,6 @@ tr.vg-cur td{background:var(--accent-soft)}
 .snav.fly-on{background:rgba(255,255,255,.18);color:#fff}
 /* ordenação por coluna (85) */
 th.th-ord{cursor:pointer;user-select:none;white-space:nowrap}th.th-ord:hover{color:var(--accent)}th.th-ord .ord-i{font-size:10px;color:var(--muted);margin-left:2px}th.th-ord.on .ord-i{color:var(--accent)}
+/* foto do funcionário no topo da ficha (86) */
+.foto-hd .foto34{width:72px;height:96px;margin:0}.foto-hd .foto34 span{font-size:10px}
+.foto-mini{display:inline-block;width:36px;height:48px;border-radius:4px;object-fit:cover;background:var(--surface2);border:1px solid var(--border);float:left;margin-right:8px}
