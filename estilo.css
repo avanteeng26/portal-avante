@@ -658,3 +658,5 @@ tr.vg-cur td{background:var(--accent-soft)}
 .fly-i:hover,.fly-i:focus{background:rgba(255,255,255,.14);outline:none}.fly-i.cur{background:rgba(255,255,255,.2);box-shadow:inset 3px 0 0 #fff;font-weight:600}
 .fly-i.fly-s{padding-left:30px}
 .snav.fly-on{background:rgba(255,255,255,.18);color:#fff}
+/* ordenação por coluna (85) */
+th.th-ord{cursor:pointer;user-select:none;white-space:nowrap}th.th-ord:hover{color:var(--accent)}th.th-ord .ord-i{font-size:10px;color:var(--muted);margin-left:2px}th.th-ord.on .ord-i{color:var(--accent)}

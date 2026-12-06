@@ -1,4 +1,4 @@
-'use strict';const APP_VERSAO='20261206163232';
+'use strict';const APP_VERSAO='20261206175342';
 'use strict';
 // =====================================================================
 //  PORTAL AVANTE · versão 1 (fase RH) · HTML + JavaScript + Supabase
@@ -406,13 +406,16 @@ PAGES.colab={async load(){const[fs,docs]=await Promise.all([S.api.select('funcio
  let rem=[];if(perm('salarios','ver'))try{rem=await S.api.select('funcionarios_remuneracao')}catch(e){}return {fs,docs,rem}},
  html(){const {fs,docs,rem}=D();const q=(S.f.cq||'').toLowerCase();const st=S.f.cs??'ativos';
  const L=fs.filter(f=>(!q||(f.nome+' '+f.matricula+' '+funcaoNome(f.funcao_id)+' '+(f.cpf||'')).toLowerCase().includes(q))&&(st==='todos'||(st==='ativos'?f.status!=='Desligado':f.status===st)));const sal=perm('salarios','ver');
+ const oc=S.f.co||'nome',od=S.f.cd||1;const ck={mat:f=>String(f.matricula||''),nome:f=>f.nome||'',func:f=>funcaoNome(f.funcao_id)||'',adm:f=>String(f.data_admissao||'')}[oc]||(f=>f.nome||'');L.sort((a,b)=>{const x=ck(a),y=ck(b);if(!x&&y)return 1;if(x&&!y)return -1;return od*x.localeCompare(y,'pt-BR',{numeric:true,sensitivity:'base'})||String(a.nome).localeCompare(String(b.nome),'pt-BR')});
+ const th=(k,l)=>`<th class="th-ord${oc===k?' on':''}" data-act="colOrd" data-k="${k}" aria-sort="${oc===k?(od>0?'ascending':'descending'):'none'}" title="Ordenar por ${l.toLowerCase()}">${l} <span class="ord-i">${oc===k?(od>0?'▲':'▼'):'↕'}</span></th>`;
  return `<h1>Cadastro de funcionários</h1><p class="sub">Novos funcionários entram pelo processo de <a class="lp-link" data-act="go" data-r="admissao">Nova admissão</a>. Para trazer a equipe atual, use o cadastro direto ou a importação.</p>
  <div class="toolbar"><input data-f="cq" placeholder="Buscar nome, matrícula, função ou CPF" value="${esc(S.f.cq||'')}"><select data-f="cs"><option value="ativos">Ativos</option>${STATUS.map(s=>`<option ${st===s?'selected':''}>${s}</option>`).join('')}<option value="todos" ${st==='todos'?'selected':''}>Todos</option></select><span class="sp"></span>
  <button class="btn sm" data-act="fImport" ${dis('incluir','colab')}>Importar planilha (CSV)</button><button class="btn sm" data-act="fCsv" ${dis('exportar','colab')}>Exportar CSV</button><button class="btn sm primary" data-act="fNovo" ${dis('incluir','colab')}>+ Cadastro direto</button></div>
- <div class="card tablewrap"><table><thead><tr><th>Mat.</th><th>Nome</th><th>Função</th><th>Admissão</th><th>Status</th>${perm('docs','ver')?'<th>Documentos</th>':''}<th>ASO</th>${sal?'<th class="num">Salário</th>':''}</tr></thead><tbody>
+ <div class="card tablewrap"><table><thead><tr>${th('mat','Mat.')}${th('nome','Nome')}${th('func','Função')}${th('adm','Admissão')}<th>Status</th>${perm('docs','ver')?'<th>Documentos</th>':''}<th>ASO</th>${sal?'<th class="num">Salário</th>':''}</tr></thead><tbody>
  ${L.map(f=>{const r=docResumo(docs.filter(d=>d.funcionario_id===f.id));const x=dd(T0,f.aso_vencimento);const rm=rem.find(y=>y.funcionario_id===f.id);return `<tr class="click" data-act="ficha" data-id="${f.id}"><td>${esc(f.matricula)}</td><td>${esc(f.nome)}</td><td>${esc(funcaoNome(f.funcao_id))}</td><td>${fD(f.data_admissao)}</td><td>${pill(f.status,f.status==='Ativo'?'ok':f.status==='Desligado'?'neutral':'warn')}</td>${perm('docs','ver')?`<td>${pill(r.ok+'/'+r.tot,r.obrPend?'bad':'ok')}</td>`:''}<td>${f.aso_vencimento?pill(x<0?'Vencido':fD(f.aso_vencimento),x<0?'bad':x<=30?'warn':'ok'):'—'}</td>${sal?`<td class="num">${rm?BRL(rm.salario):'—'}</td>`:''}</tr>`}).join('')||'<tr><td colspan="8" class="muted">Nenhum funcionário encontrado.</td></tr>'}</tbody></table><p class="small muted">${L.length} funcionário(s)</p></div>`}};
 FIELD.push(ev=>{const t=ev.target;if(t.dataset.f!=='cq'&&t.dataset.f!=='cs')return false;S.f[t.dataset.f]=t.value;const pos=t.selectionStart;render();const n=document.querySelector(`[data-f="${t.dataset.f}"]`);if(n&&t.dataset.f==='cq'){n.focus();n.setSelectionRange(pos,pos)}return true});
 Object.assign(ACT,{
+ colOrd:t=>{const k=t.dataset.k;if((S.f.co||'nome')===k)S.f.cd=-(S.f.cd||1);else{S.f.co=k;S.f.cd=1}render()},
  ficha:t=>go('ficha',{id:t.dataset.id,tab:'dados'}),
  fCsv:()=>{const {fs}=D();csv('funcionarios.csv',[['Matrícula','Nome','CPF','Função','Admissão','Status','Telefone'],...fs.map(f=>[f.matricula,f.nome,f.cpf,funcaoNome(f.funcao_id),fD(f.data_admissao),f.status,f.telefone])])},
  fNovo:()=>openModal(`<h2>Cadastro direto de funcionário</h2><p class="muted">Use para registrar quem já trabalha na Avante. Contratações novas devem passar pela Nova admissão.</p>
